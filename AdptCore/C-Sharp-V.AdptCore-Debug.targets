@@ -1,0 +1,15 @@
+<Project>
+
+    <!-- Copies the .pdb of each assembly of this package to wherever the SDK copies the assembly itself. -->
+    <Target Name="CSharpVAdptCoreDebugCopySymbols" AfterTargets="ResolveLockFileCopyLocalFiles">
+        <ItemGroup>
+            <CSharpVAdptCoreDebugSymbolFile Include="@(ReferenceCopyLocalPaths->'%(RootDir)%(Directory)%(Filename).pdb')" Condition="'%(ReferenceCopyLocalPaths.NuGetPackageId)'=='C-Sharp-V.AdptCore-Debug' And '%(ReferenceCopyLocalPaths.Extension)'=='.dll'" />
+            <CSharpVAdptCoreDebugExistingSymbolFile Include="@(CSharpVAdptCoreDebugSymbolFile)" Condition="Exists('%(FullPath)')" />
+
+            <!-- Removed first, in case CopyDebugSymbolFilesFromPackages already added the same file. -->
+            <ReferenceCopyLocalPaths Remove="@(CSharpVAdptCoreDebugExistingSymbolFile)" />
+            <ReferenceCopyLocalPaths Include="@(CSharpVAdptCoreDebugExistingSymbolFile)" />
+        </ItemGroup>
+    </Target>
+
+</Project>
