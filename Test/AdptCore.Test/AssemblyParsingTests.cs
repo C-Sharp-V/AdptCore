@@ -57,6 +57,19 @@ internal sealed class AssemblyParsingTests
     }
 
     [Test]
+    public void TestEmptyMembersElement()
+    {
+        const string Document = $"<doc>{DefaultAssembly}<members/></doc>";
+
+        using TestConversion Conversion = TestConversion.FromDocument(Document, ContractBuilder.Assembly());
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Name, Is.EqualTo(AssemblyName));
+    }
+
+    [Test]
     public void TestOtherChildrenOfMembersIgnored()
     {
         const string OtherChild = "<other><member name=\"X\"/></other>";

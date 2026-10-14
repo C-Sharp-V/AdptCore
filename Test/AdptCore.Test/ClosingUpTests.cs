@@ -77,6 +77,37 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
+    public void TestMethodsOfUndocumentedNamespaceRemoved()
+    {
+        NamespaceContract Documented = ContractBuilder.Namespace("NsA", ContractBuilder.Type("NsA.Foo"));
+        NamespaceContract Undocumented = ContractBuilder.Namespace("NsB", ContractBuilder.Type("NsB.Bar", ContractBuilder.Method("Run")));
+        AssemblyContract Contract = ContractBuilder.Assembly(Documented, Undocumented);
+
+        using TestConversion Conversion = TestConversion.Create(Contract, TypeMember("NsA.Foo"));
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo([Documented]));
+    }
+
+    [Test]
+    public void TestMethodsOfUndocumentedTypeRemoved()
+    {
+        TypeContract Documented = ContractBuilder.Type(SampleMembers.TypeFullName);
+        TypeContract Undocumented = ContractBuilder.Type("Ns.Old", ContractBuilder.Method("Run"));
+        AssemblyContract Contract = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, Documented, Undocumented));
+        AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, Documented));
+
+        using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
     public void TestExistingEmptyNamespaceKept()
     {
         NamespaceContract Documented = ContractBuilder.Namespace(SampleMembers.Namespace, ContractBuilder.Type(SampleMembers.TypeFullName));

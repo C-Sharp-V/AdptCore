@@ -152,7 +152,7 @@ internal sealed class HelperTests
     public void TestFaultyConverterOnRead()
     {
         AssemblyContract Contract = SampleMembers.FooContract();
-        JsonSerializerOptions Options = new() { Converters = { new FaultyContractConverter(isFailingOnRead: true) } };
+        JsonSerializerOptions Options = new() { Converters = { new FaultyContractConverter(new NotSupportedException("Read failure.")) } };
 
         using MemoryStream Stream = ContractBuilder.ToStream(Contract);
 
@@ -163,7 +163,7 @@ internal sealed class HelperTests
     public void TestFaultyConverterOnWrite()
     {
         AssemblyContract Contract = SampleMembers.FooContract();
-        JsonSerializerOptions Options = new() { Converters = { new FaultyContractConverter(isFailingOnRead: false) } };
+        JsonSerializerOptions Options = new() { Converters = { new FaultyContractConverter(readException: null) } };
 
         using MemoryStream Stream = ContractBuilder.ToStream(Contract);
 

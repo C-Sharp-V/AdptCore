@@ -496,7 +496,7 @@ The value of `IsConverted` must be `true`, otherwise the method throws `InvalidO
 
 The `EncounteredPatternTable` field contains for each key an associated count. The method performs the following:
 + Create a new list from the list of keys.
-+ Sort this list with the patterns having the highest count first. If two patterns have the same count, they are sorted in descending order according to `string.Compare` using invariant culture. Invariant culture is used because technically encountered patterns could be in a mix of languages. If this comparison returns zero the final order is unspecified and may vary from one execution to another.
++ Sort this list with the patterns having the highest count first. If two patterns have the same count, they are sorted in descending order using ordinal string comparison. Since keys are distinct, this comparison never finds two patterns equal, and the final order is always the same.
 + The list is then clipped according to the `MaxPatternToDisplay` parameter.
 + Finally, each remaining key is sent to the client, with `LogLevel.Information`, as a message of the following form `Pattern '<key>' found <count> time(s).` where `<key>` is the key and `<count>` the count used to sort patterns, formatted using the current culture.
 

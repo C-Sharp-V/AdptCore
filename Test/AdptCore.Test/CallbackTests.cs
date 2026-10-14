@@ -1,6 +1,7 @@
 namespace CSharpV.Adpt.Core.Test;
 
 using System;
+using System.IO;
 using NUnit.Framework;
 
 [TestFixture]
@@ -32,6 +33,18 @@ internal sealed class CallbackTests
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.False);
         Assert.That(Conversion.Converter.IsConverted, Is.False);
+    }
+
+    [Test]
+    public void TestOutOfMemoryInCallback()
+    {
+        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+
+        using MemoryStream Documentation = DocumentationBuilder.CreateStream(SampleMembers.FooType, SampleMembers.BarMethod);
+        using MemoryStream Contract = ContractBuilder.ToStream(ContractBuilder.Assembly());
+        using Converter Instance = ConverterFactory.Create(Documentation, Contract, Options, (_, _) => throw new InsufficientMemoryException());
+
+        Assert.That(Instance.Convert, Throws.TypeOf<InsufficientMemoryException>());
     }
 
     [Test]

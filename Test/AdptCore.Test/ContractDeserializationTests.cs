@@ -102,7 +102,7 @@ internal sealed class ContractDeserializationTests
     [Test]
     public void TestFailingReadConverter()
     {
-        JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(isFailingOnRead: true) } };
+        JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(new NotSupportedException("Read failure.")) } };
         ConverterOptions Options = new() { JsonOptions = JsonOptions };
 
         using TestConversion Conversion = TestConversion.FromContractText(ContractBuilder.ToText(SampleMembers.FooContract()), Options, SampleMembers.FooType);
@@ -113,9 +113,20 @@ internal sealed class ContractDeserializationTests
     }
 
     [Test]
+    public void TestOutOfMemoryDuringDeserialization()
+    {
+        JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(new InsufficientMemoryException()) } };
+        ConverterOptions Options = new() { JsonOptions = JsonOptions };
+
+        using TestConversion Conversion = TestConversion.FromContractText(ContractBuilder.ToText(SampleMembers.FooContract()), Options, SampleMembers.FooType);
+
+        Assert.That(Conversion.Convert, Throws.TypeOf<InsufficientMemoryException>());
+    }
+
+    [Test]
     public void TestFailingWriteConverter()
     {
-        JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(isFailingOnRead: false) } };
+        JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(readException: null) } };
         ConverterOptions Options = new() { JsonOptions = JsonOptions };
 
         using TestConversion Conversion = TestConversion.FromContractText(ContractBuilder.ToText(SampleMembers.FooContract()), Options, SampleMembers.FooType);

@@ -57,9 +57,10 @@ internal sealed class PreconditionMergeTests
         Precondition SecondType = new("b", new FullTypeName("Aa", "ZException"), "B.");
         Precondition FirstType = new("c", new FullTypeName("Aa", "BException"), "C.");
         Precondition OutOfRange = ContractBuilder.Precondition("r", nameof(ArgumentOutOfRangeException), "R.");
+        Precondition OtherSystem = ContractBuilder.Precondition("f", nameof(FormatException), "F.");
 
-        Assert.That(MergeBar(Argument, LastNamespace, SecondType, FirstType, OutOfRange),
-                    Is.EqualTo([SampleMembers.NullPrecondition, OutOfRange, Argument, FirstType, SecondType, LastNamespace]));
+        Assert.That(MergeBar(Argument, LastNamespace, OtherSystem, SecondType, FirstType, OutOfRange),
+                    Is.EqualTo([SampleMembers.NullPrecondition, OutOfRange, Argument, FirstType, SecondType, OtherSystem, LastNamespace]));
     }
 
     [Test]

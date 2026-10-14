@@ -73,6 +73,7 @@ internal sealed class PatternConversionTests
         => Assert.That(ConvertBarConditions(description), Is.EqualTo([SampleMembers.NullCondition]));
 
     [TestCase("""<paramref name="other" /> is null.""")]
+    [TestCase("""<paramref name="text">text</paramref> is null.""")]
     [TestCase("""<paramref name="text" /> is <see langword="void" />.""")]
     [TestCase("""<paramref name="text" /> is Null.""")]
     public void TestUnmatchedPattern(string description)

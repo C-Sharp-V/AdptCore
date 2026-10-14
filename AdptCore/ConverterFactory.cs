@@ -23,5 +23,14 @@ public static class ConverterFactory
                                    Stream codeContractInputStream,
                                    ConverterOptions options,
                                    Action<LogLevel, string> messageCallback)
-        => throw new NotImplementedException();
+    {
+        ArgumentNullException.ThrowIfNull(documentationInputStream);
+        ArgumentNullException.ThrowIfNull(codeContractInputStream);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(messageCallback);
+
+        return documentationInputStream.CanSeek
+            ? new Converter(documentationInputStream, codeContractInputStream, options, messageCallback)
+            : throw new ArgumentException("The documentation input stream must be seekable.", nameof(documentationInputStream));
+    }
 }

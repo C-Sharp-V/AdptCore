@@ -1,0 +1,151 @@
+namespace CSharpV.Adpt.Core;
+
+using System;
+using System.Collections.Frozen;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text;
+using CSharpV.Models;
+
+/// <content>
+/// Contains the conversion of exceptions to preconditions.
+/// </content>
+public sealed partial class Converter
+{
+    private bool TryConvertException(ImmutableArray<string> parameters, DocumentedException exception, out Precondition precondition)
+    {
+        string Pattern = ToPattern(exception.Description, parameters);
+
+        precondition = EmptyPrecondition;
+        RecordPattern(Pattern);
+
+        if (!KnownPatternTable.TryGetValue(Pattern, out string? Condition))
+            return false;
+
+        ConvertedPatternCount++;
+        precondition = new Precondition(ToCondition(Condition, parameters), exception.Type, exception.Description);
+        return true;
+    }
+
+    private void RecordPattern(string pattern)
+    {
+        _ = EncounteredPatternTable.TryGetValue(pattern, out int Count);
+        EncounteredPatternTable[pattern] = Count + 1;
+    }
+
+    private static string ToPattern(string description, ImmutableArray<string> parameters)
+    {
+        string Text = description;
+
+        for (int i = 0; i < parameters.Length; i++)
+            Text = ReplaceEmptyElement(Text, $"<paramref name=\"{parameters[i]}\"", $"<paramref name=\"{Placeholder(i)}\"/>");
+
+        foreach (string Keyword in LangwordList)
+            Text = ReplaceEmptyElement(Text, $"<see langword=\"{Keyword}\"", Keyword);
+
+        return Normalize(Text);
+    }
+
+    // Replaces each occurrence of an element start followed by optional whitespace and "/>".
+    private static string ReplaceEmptyElement(string text, string elementStart, string replacement)
+    {
+        StringBuilder Builder = new();
+        int Position = 0;
+        int Index = text.IndexOf(elementStart, StringComparison.Ordinal);
+
+        while (Index >= 0)
+        {
+            int ElementEnd = SkipWhiteSpace(text, Index + elementStart.Length);
+            bool IsMatch = text.AsSpan(ElementEnd).StartsWith(EmptyElementEnd, StringComparison.Ordinal);
+
+            _ = Builder.Append(text, Position, Index - Position).Append(IsMatch ? replacement : elementStart);
+            Position = IsMatch ? ElementEnd + EmptyElementEnd.Length : Index + elementStart.Length;
+            Index = text.IndexOf(elementStart, Position, StringComparison.Ordinal);
+        }
+
+        return Builder.Append(text, Position, text.Length - Position).ToString();
+    }
+
+    private static int SkipWhiteSpace(string text, int index)
+    {
+        int Result = index;
+
+        while (Result < text.Length && char.IsWhiteSpace(text[Result]))
+            Result++;
+
+        return Result;
+    }
+
+    // Replaces line breaks and runs of whitespace with a single space, and trims the result.
+    private static string Normalize(string text)
+    {
+        StringBuilder Builder = new();
+        bool IsSpacePending = false;
+
+        foreach (char c in text)
+        {
+            if (char.IsWhiteSpace(c))
+            {
+                IsSpacePending = Builder.Length > 0;
+            }
+            else
+            {
+                if (IsSpacePending)
+                    _ = Builder.Append(' ');
+
+                _ = Builder.Append(c);
+                IsSpacePending = false;
+            }
+        }
+
+        return Builder.ToString();
+    }
+
+    private static string ToCondition(string condition, ImmutableArray<string> parameters)
+    {
+        string Result = condition;
+
+        for (int i = 0; i < parameters.Length; i++)
+            Result = Result.Replace(Placeholder(i), ToExpressionName(parameters[i]), StringComparison.Ordinal);
+
+        return Result;
+    }
+
+    private static string Placeholder(int parameterIndex)
+        => $"|P{(parameterIndex + 1).ToString(CultureInfo.InvariantCulture)}|";
+
+    private static string ToExpressionName(string parameterName)
+        => KeywordSet.Contains(parameterName) ? $"@{parameterName}" : parameterName;
+
+    private const string EmptyElementEnd = "/>";
+
+    private static readonly Precondition EmptyPrecondition = new(string.Empty, new FullTypeName(string.Empty, string.Empty), string.Empty);
+
+    private static readonly string[] LangwordList = ["true", "false", "null"];
+
+    private static readonly FrozenDictionary<string, string> KnownPatternTable = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["""<paramref name="|P1|"/> is null."""] = "|P1| is not null",
+        ["""<paramref name="|P2|"/> is null."""] = "|P2| is not null",
+        ["""<paramref name="|P2|"/> was outside the bounds of <paramref name="|P1|"/>, or <paramref name="|P3|"/> was negative, or the range specified by the combination of <paramref name="|P2|"/> and <paramref name="|P3|"/> exceed the length of <paramref name="|P1|"/>."""] = "|P2| >= 0 && |P3| >= 0 && |P2| + |P3| <= |P1|.Length",
+        ["""<paramref name="|P2|"/> is outside the bounds of <paramref name="|P1|"/>. -or- <paramref name="|P3|"/> is negative. -or- The range specified by the combination of <paramref name="|P2|"/> and <paramref name="|P3|"/> exceeds the length of <paramref name="|P1|"/>."""] = "|P2| >= 0 && |P3| >= 0 && |P2| + |P3| <= |P1|.Length",
+        ["""The sum of <paramref name="|P2|"/> and <paramref name="|P3|"/> is larger than the <paramref name="|P1|"/> length."""] = "|P2| + |P3| <= |P1|.Length",
+        ["""<paramref name="|P2|"/> or <paramref name="|P3|"/> is negative."""] = "|P2| >= 0 && |P3| >= 0",
+        ["""<paramref name="|P1|"/> is negative or zero."""] = "|P1| > 0",
+        ["""<paramref name="|P2|"/> is negative, or is greater than the length of <paramref name="|P1|"/>."""] = "|P2| >= 0 && |P2| <= |P1|.Length",
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    // The keyword production of the C# language definition. Contextual keywords are not included.
+    private static readonly FrozenSet<string> KeywordSet = new[]
+    {
+        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked",
+        "class", "const", "continue", "decimal", "default", "delegate", "do", "double", "else", "enum",
+        "event", "explicit", "extern", "false", "finally", "fixed", "float", "for", "foreach", "goto",
+        "if", "implicit", "in", "int", "interface", "internal", "is", "lock", "long", "namespace",
+        "new", "null", "object", "operator", "out", "override", "params", "private", "protected", "public",
+        "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof", "stackalloc", "static", "string",
+        "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked",
+        "unsafe", "ushort", "using", "virtual", "void", "volatile", "while",
+    }.ToFrozenSet(StringComparer.Ordinal);
+}
