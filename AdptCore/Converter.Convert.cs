@@ -77,7 +77,7 @@ public sealed partial class Converter
     // An OutOfMemoryException is not a conversion failure: it propagates, as the specification allows.
     private bool TryDeserializeContract(out AssemblyContract contract, out JsonTypeInfo typeInfo, out string errorMessage)
     {
-        contract = EmptyContract;
+        contract = AssemblyContract.Empty;
         typeInfo = DataModelJsonContext.Default.AssemblyContract;
         errorMessage = string.Empty;
 
@@ -149,6 +149,4 @@ public sealed partial class Converter
             return false;
         }
     }
-
-    private static readonly AssemblyContract EmptyContract = new(string.Empty, string.Empty, string.Empty, []);
 }

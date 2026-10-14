@@ -13,7 +13,7 @@ internal sealed class PrintStatsTests
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly());
 
-        Assert.That(Conversion.Converter.PrintStats, Throws.InvalidOperationException);
+        Assert.That(Conversion.Converter.PrintStats, Throws.InvalidOperationException.With.Message.EqualTo("The conversion has not been performed successfully."));
     }
 
     [Test]
@@ -72,6 +72,6 @@ internal sealed class PrintStatsTests
         Assert.That(Conversion.Convert(), Is.True);
         Conversion.Recorder.IsThrowing = true;
 
-        Assert.That(Conversion.Converter.PrintStats, Throws.TypeOf<CallbackException>());
+        Assert.That(Conversion.Converter.PrintStats, Throws.TypeOf<CallbackException>().With.Message.EqualTo("Callback failed on: Number of methods: 0."));
     }
 }

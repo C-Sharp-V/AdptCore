@@ -17,7 +17,7 @@ internal sealed class ContractDeserializationTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Has.One.Items.And.All.StartsWith("The code contract cannot be deserialized: "));
     }
 
     [Test]
@@ -27,7 +27,7 @@ internal sealed class ContractDeserializationTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Has.One.Items.And.All.StartsWith("The code contract cannot be deserialized: "));
     }
 
     [Test]
@@ -39,7 +39,7 @@ internal sealed class ContractDeserializationTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo(["The code contract cannot be deserialized: The stream does not contain a code contract."]));
     }
 
     [Test]
@@ -52,7 +52,7 @@ internal sealed class ContractDeserializationTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Has.One.Items.And.All.StartsWith("The code contract cannot be deserialized: "));
     }
 
     [Test]
@@ -64,7 +64,7 @@ internal sealed class ContractDeserializationTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo(["The code contract is not valid."]));
     }
 
     [Test]
@@ -76,7 +76,7 @@ internal sealed class ContractDeserializationTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo(["The code contract is not valid."]));
     }
 
     [Test]
@@ -109,7 +109,7 @@ internal sealed class ContractDeserializationTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Has.One.Items.And.All.StartsWith("The code contract cannot be deserialized: Read failure."));
     }
 
     [Test]
@@ -131,7 +131,7 @@ internal sealed class ContractDeserializationTests
 
         using TestConversion Conversion = TestConversion.FromContractText(ContractBuilder.ToText(SampleMembers.FooContract()), Options, SampleMembers.FooType);
 
-        Assert.That(Conversion.Convert, Throws.TypeOf<NotSupportedException>());
+        Assert.That(Conversion.Convert, Throws.TypeOf<NotSupportedException>().With.Message.StartsWith("Write failure."));
     }
 
     [Test]

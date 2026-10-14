@@ -11,6 +11,8 @@ internal sealed class RecordingCallback
     #region Properties
     public bool IsThrowing { get; set; }
 
+    public int CallCountBeforeThrowing { get; set; }
+
     public bool IsThrowingOnError { get; set; }
 
     public Action<LogLevel, string> Callback => Record;
@@ -27,6 +29,8 @@ internal sealed class RecordingCallback
     public bool HasErrors => MessageList.Any(p => p.Level == LogLevel.Error);
 
     public IReadOnlyList<string> InformationList => [.. MessageList.Where(p => p.Level == LogLevel.Information).Select(p => p.Text)];
+
+    public IReadOnlyList<string> ErrorList => [.. MessageList.Where(p => p.Level == LogLevel.Error).Select(p => p.Text)];
     #endregion
 
     public void Clear()
@@ -40,8 +44,20 @@ internal sealed class RecordingCallback
         lock (MessageLock)
             Messages.Add(new LogMessage(level, message));
 
-        if (IsThrowing || (IsThrowingOnError && level == LogLevel.Error))
+        if ((IsThrowing && !TryDelayThrowing()) || (IsThrowingOnError && level == LogLevel.Error))
             throw new CallbackException($"Callback failed on: {message}");
+    }
+
+    private bool TryDelayThrowing()
+    {
+        lock (MessageLock)
+        {
+            if (CallCountBeforeThrowing == 0)
+                return false;
+
+            CallCountBeforeThrowing--;
+            return true;
+        }
     }
 
     private readonly Lock MessageLock = new();

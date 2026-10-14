@@ -23,7 +23,7 @@ internal sealed class TypeParsingTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported type name '{fullName}'."]));
     }
 
     [Test]
@@ -105,7 +105,7 @@ internal sealed class TypeParsingTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported method signature in '{typeFullName}.{methodSignature}'."]));
     }
 
     [Test]

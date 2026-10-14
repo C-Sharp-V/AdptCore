@@ -42,7 +42,7 @@ internal sealed class AssemblyParsingTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo(["The <assembly> element must contain exactly one <name> element, with a name and no child element."]));
     }
 
     [Test]
@@ -93,7 +93,7 @@ internal sealed class AssemblyParsingTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert, Throws.TypeOf<XmlException>());
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Has.One.Items.And.All.StartsWith("The documentation cannot be read: "));
         Assert.That(Conversion.Converter.IsConverted, Is.False);
     }
 

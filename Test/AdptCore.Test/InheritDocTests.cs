@@ -85,7 +85,18 @@ internal sealed class InheritDocTests
         Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
     }
 
-    [TestCase($"""<inheritdoc cref="{BaseCref}"/>""")]
+    [Test]
+    public void TestTwoInheritDoc()
+    {
+        string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(BaseCref), InheritDocTag(BaseCref));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"More than one <inheritdoc> element in '{SampleMembers.MethodFullName}'."]));
+    }
+
     [TestCase($"""<param name="{SampleMembers.ParamName}">Parameter.</param>""")]
     [TestCase($"""<exception cref="{ArgumentNullCref}">{SampleMembers.NullDescription}</exception>""")]
     [TestCase($"""<exception cref="{InvalidOperationCref}">Ignored type.</exception>""")]
@@ -97,17 +108,17 @@ internal sealed class InheritDocTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param> or <exception> elements in '{SampleMembers.MethodFullName}'."]));
     }
 
-    [TestCase("<inheritdoc/>")]
-    [TestCase("""<inheritdoc cref=""/>""")]
-    [TestCase("""<inheritdoc cref="T:Ns.IBase"/>""")]
-    [TestCase("""<inheritdoc cref="Ns.IBase.Bar(System.String)"/>""")]
-    [TestCase("""<inheritdoc cref="M:Bar(System.String)"/>""")]
-    [TestCase("""<inheritdoc cref="M:Ns.IBase.Bar()"/>""")]
-    [TestCase("""<inheritdoc cref="M:Ns.IBase`1.Bar(`1)"/>""")]
-    public void TestInvalidInheritDoc(string inheritDoc)
+    [TestCase("<inheritdoc/>", "")]
+    [TestCase("""<inheritdoc cref=""/>""", "")]
+    [TestCase("""<inheritdoc cref="T:Ns.IBase"/>""", "T:Ns.IBase")]
+    [TestCase("""<inheritdoc cref="Ns.IBase.Bar(System.String)"/>""", "Ns.IBase.Bar(System.String)")]
+    [TestCase("""<inheritdoc cref="M:Bar(System.String)"/>""", "M:Bar(System.String)")]
+    [TestCase("""<inheritdoc cref="M:Ns.IBase.Bar()"/>""", "M:Ns.IBase.Bar()")]
+    [TestCase("""<inheritdoc cref="M:Ns.IBase`1.Bar(`1)"/>""", "M:Ns.IBase`1.Bar(`1)")]
+    public void TestInvalidInheritDoc(string inheritDoc, string cref)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, inheritDoc);
 
@@ -115,7 +126,7 @@ internal sealed class InheritDocTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <inheritdoc> cref '{cref}' in '{SampleMembers.MethodFullName}'."]));
     }
 
     [Test]

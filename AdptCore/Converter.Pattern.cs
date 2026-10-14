@@ -4,6 +4,7 @@ using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using CSharpV.Models;
@@ -17,7 +18,7 @@ public sealed partial class Converter
     {
         string Pattern = ToPattern(exception.Description, parameters);
 
-        precondition = EmptyPrecondition;
+        precondition = Precondition.Empty;
         RecordPattern(Pattern);
 
         if (!KnownPatternTable.TryGetValue(Pattern, out string? Condition))
@@ -71,10 +72,17 @@ public sealed partial class Converter
     {
         int Result = index;
 
-        while (Result < text.Length && char.IsWhiteSpace(text[Result]))
+        while (HasWhiteSpaceAtIndex(text, Result))
             Result++;
 
         return Result;
+    }
+
+    private static bool HasWhiteSpaceAtIndex(string text, int index)
+    {
+        Debug.Assert(index < text.Length, "The text is trimmed when parsed and each replacement ends with a non-whitespace character, so the scan always stops before the end.");
+
+        return char.IsWhiteSpace(text[index]);
     }
 
     // Replaces line breaks and runs of whitespace with a single space, and trims the result.
@@ -119,8 +127,6 @@ public sealed partial class Converter
         => KeywordSet.Contains(parameterName) ? $"@{parameterName}" : parameterName;
 
     private const string EmptyElementEnd = "/>";
-
-    private static readonly Precondition EmptyPrecondition = new(string.Empty, new FullTypeName(string.Empty, string.Empty), string.Empty);
 
     private static readonly string[] LangwordList = ["true", "false", "null"];
 

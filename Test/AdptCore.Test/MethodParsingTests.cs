@@ -15,25 +15,34 @@ internal sealed class MethodParsingTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Method '{SampleMembers.MethodFullName}' does not belong to the last documented type."]));
     }
 
     [TestCase("Ns.Other.Bar")]
     [TestCase("Ns.FooBar.Baz")]
     [TestCase("Ns.Foo")]
+    public void TestMethodOfOtherType(string fullName)
+    {
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, MethodMember(fullName));
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Method '{fullName}' does not belong to the last documented type."]));
+    }
+
     [TestCase("Ns.Foo.")]
     [TestCase("Ns.Foo.Bar()")]
     [TestCase("Ns.Foo.#ctor``1")]
     [TestCase("Ns.Foo.Bar(string)")]
     [TestCase("Ns.Foo.System#IDisposable#Dispose")]
     [TestCase("Ns.Foo.Inner.Bar")]
-    public void TestInvalidMethodName(string fullName)
+    public void TestUnsupportedMethodSignature(string fullName)
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, MethodMember(fullName));
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported method signature in '{fullName}'."]));
     }
 
     [TestCase("#ctor(System.String)")]
@@ -56,12 +65,12 @@ internal sealed class MethodParsingTests
         Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
     }
 
-    [TestCase("<param/>")]
-    [TestCase("""<param name="">Empty.</param>""")]
-    [TestCase("""<param name="@text">Escaped.</param>""")]
-    [TestCase("""<param name="1text">Digit.</param>""")]
-    [TestCase("""<param name="text value">Space.</param>""")]
-    public void TestInvalidParam(string param)
+    [TestCase("<param/>", "")]
+    [TestCase("""<param name="">Empty.</param>""", "")]
+    [TestCase("""<param name="@text">Escaped.</param>""", "@text")]
+    [TestCase("""<param name="1text">Digit.</param>""", "1text")]
+    [TestCase("""<param name="text value">Space.</param>""", "text value")]
+    public void TestInvalidParam(string param, string name)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, param, ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
 
@@ -69,16 +78,16 @@ internal sealed class MethodParsingTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <param> name '{name}' in '{SampleMembers.MethodFullName}'."]));
     }
 
-    [TestCase("<exception>Text.</exception>")]
-    [TestCase("""<exception cref="System.ArgumentNullException">Text.</exception>""")]
-    [TestCase("""<exception cref="M:System.ArgumentNullException">Text.</exception>""")]
-    [TestCase("""<exception cref="T:ArgumentNullException">Text.</exception>""")]
-    [TestCase("""<exception cref="T:">Text.</exception>""")]
-    [TestCase("""<exception cref="!:System.ArgumentNullException">Text.</exception>""")]
-    public void TestInvalidException(string exception)
+    [TestCase("<exception>Text.</exception>", "")]
+    [TestCase("""<exception cref="System.ArgumentNullException">Text.</exception>""", "System.ArgumentNullException")]
+    [TestCase("""<exception cref="M:System.ArgumentNullException">Text.</exception>""", "M:System.ArgumentNullException")]
+    [TestCase("""<exception cref="T:ArgumentNullException">Text.</exception>""", "T:ArgumentNullException")]
+    [TestCase("""<exception cref="T:">Text.</exception>""", "T:")]
+    [TestCase("""<exception cref="!:System.ArgumentNullException">Text.</exception>""", "!:System.ArgumentNullException")]
+    public void TestInvalidException(string exception, string cref)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, Param(SampleMembers.ParamName), exception);
 
@@ -86,7 +95,7 @@ internal sealed class MethodParsingTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <exception> cref '{cref}' in '{SampleMembers.MethodFullName}'."]));
     }
 
     [TestCase($"""<exception cref="{InvalidOperationCref}">{SampleMembers.NullDescription}</exception>""")]

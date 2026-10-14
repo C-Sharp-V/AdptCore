@@ -140,6 +140,22 @@ internal sealed class PatternConversionTests
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Pattern '{Pattern}' found 1 time(s)."]));
     }
 
+    [Test]
+    public void TestOnlyOccurrencesReplacedInPattern()
+    {
+        const string Description = """<notparamref name="text" /> and <paramref name="text" /> are <notsee langword="null" /> or <see langword="null" />.""";
+        const string Pattern = """<notparamref name="text" /> and <paramref name="|P1|"/> are <notsee langword="null" /> or null.""";
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.TextMethod("Bar", Description));
+        bool IsSuccess = Conversion.Convert();
+        Conversion.Recorder.Clear();
+        Conversion.Converter.PrintPatterns(maxPatternToDisplay: 10);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Pattern '{Pattern}' found 1 time(s)."]));
+    }
+
     private static ImmutableArray<Precondition> ConvertCopy(IEnumerable<string> parameters, params IEnumerable<string> exceptions)
     {
         string Method = MethodMember($"{SampleMembers.TypeFullName}.{CopySignature}", [.. parameters.Select(Param), .. exceptions]);

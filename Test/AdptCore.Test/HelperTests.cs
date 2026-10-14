@@ -69,7 +69,7 @@ internal sealed class HelperTests
         Recorder.IsThrowing = true;
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => Recorder.Callback(LogLevel.Information, Text), Throws.TypeOf<CallbackException>());
+        Assert.That(() => Recorder.Callback(LogLevel.Information, Text), Throws.TypeOf<CallbackException>().With.Message.EqualTo($"Callback failed on: {Text}"));
         Assert.That(Recorder.MessageList, Has.Count.EqualTo(2));
     }
 
@@ -82,7 +82,7 @@ internal sealed class HelperTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => Recorder.Callback(LogLevel.Information, Text), Throws.Nothing);
-        Assert.That(() => Recorder.Callback(LogLevel.Error, Text), Throws.TypeOf<CallbackException>());
+        Assert.That(() => Recorder.Callback(LogLevel.Error, Text), Throws.TypeOf<CallbackException>().With.Message.EqualTo($"Callback failed on: {Text}"));
     }
 
     [Test]
@@ -145,7 +145,7 @@ internal sealed class HelperTests
 
         using MemoryStream Stream = Sample.ToStream(Null);
 
-        Assert.That(() => ContractBuilder.FromStream(Stream), Throws.TypeOf<JsonException>());
+        Assert.That(() => ContractBuilder.FromStream(Stream), Throws.TypeOf<JsonException>().With.Message.EqualTo("The stream does not contain a code contract."));
     }
 
     [Test]
@@ -156,7 +156,7 @@ internal sealed class HelperTests
 
         using MemoryStream Stream = ContractBuilder.ToStream(Contract);
 
-        Assert.That(() => ContractBuilder.FromStream(Stream, Options), Throws.TypeOf<NotSupportedException>());
+        Assert.That(() => ContractBuilder.FromStream(Stream, Options), Throws.TypeOf<NotSupportedException>().With.Message.StartsWith("Read failure."));
     }
 
     [Test]
@@ -169,6 +169,6 @@ internal sealed class HelperTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(ContractBuilder.FromStream(Stream, Options), Is.EqualTo(Contract));
-        Assert.That(() => ContractBuilder.ToStream(Contract, Options), Throws.TypeOf<NotSupportedException>());
+        Assert.That(() => ContractBuilder.ToStream(Contract, Options), Throws.TypeOf<NotSupportedException>().With.Message.StartsWith("Write failure."));
     }
 }

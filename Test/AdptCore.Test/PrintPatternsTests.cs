@@ -17,7 +17,8 @@ internal sealed class PrintPatternsTests
     {
         using TestConversion Conversion = CreateConversion();
 
-        Assert.That(() => Conversion.Converter.PrintPatterns(maxPatternToDisplay: 1), Throws.InvalidOperationException);
+        Assert.That(() => Conversion.Converter.PrintPatterns(maxPatternToDisplay: 1),
+                    Throws.InvalidOperationException.With.Message.EqualTo("The conversion has not been performed successfully."));
     }
 
     [Test]
@@ -73,7 +74,8 @@ internal sealed class PrintPatternsTests
         Assert.That(Conversion.Convert(), Is.True);
         Conversion.Recorder.IsThrowing = true;
 
-        Assert.That(() => Conversion.Converter.PrintPatterns(maxPatternToDisplay: 1), Throws.TypeOf<CallbackException>());
+        Assert.That(() => Conversion.Converter.PrintPatterns(maxPatternToDisplay: 1),
+                    Throws.TypeOf<CallbackException>().With.Message.EqualTo($"Callback failed on: {UnknownMessage}"));
     }
 
     private static TestConversion CreateConversion()

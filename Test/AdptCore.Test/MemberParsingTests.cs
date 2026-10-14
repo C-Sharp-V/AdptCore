@@ -8,19 +8,19 @@ using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
 [TestFixture]
 internal sealed class MemberParsingTests
 {
-    [TestCase("<member/>")]
-    [TestCase("""<member name=""/>""")]
-    [TestCase("""<member name="T"/>""")]
-    [TestCase("""<member name="T:"/>""")]
-    [TestCase("""<member name="TxNs.Foo"/>""")]
-    [TestCase("""<member name="MxNs.Foo.Bar"/>""")]
-    public void TestInvalidMemberName(string member)
+    [TestCase("<member/>", "")]
+    [TestCase("""<member name=""/>""", "")]
+    [TestCase("""<member name="T"/>""", "T")]
+    [TestCase("""<member name="T:"/>""", "T:")]
+    [TestCase("""<member name="TxNs.Foo"/>""", "TxNs.Foo")]
+    [TestCase("""<member name="MxNs.Foo.Bar"/>""", "MxNs.Foo.Bar")]
+    public void TestInvalidMemberName(string member, string name)
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), member);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid member name '{name}'."]));
     }
 
     [TestCase("""<member name="P:Ns.Foo.Prop"/>""")]

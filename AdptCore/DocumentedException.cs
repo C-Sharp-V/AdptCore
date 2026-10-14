@@ -20,7 +20,7 @@ internal sealed record DocumentedException
     /// <summary>
     /// Gets the exception type. The default has an empty namespace and type name.
     /// </summary>
-    public FullTypeName Type { get; init; } = new(string.Empty, string.Empty);
+    public FullTypeName Type { get; init; } = FullTypeName.Empty;
 
     /// <summary>
     /// Gets the exception description, trimmed. The default is the empty string.

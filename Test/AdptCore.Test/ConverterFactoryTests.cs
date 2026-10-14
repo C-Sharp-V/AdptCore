@@ -90,6 +90,7 @@ internal sealed class ConverterFactoryTests
         RecordingCallback Recorder = new();
 
         Assert.That(() => ConverterFactory.Create(NonSeekableDocumentation, Contract, ConverterOptions.Empty, Recorder.Callback),
-                    Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("documentationInputStream"));
+                    Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("documentationInputStream")
+                                            .And.Message.StartsWith("The documentation input stream must be seekable."));
     }
 }
