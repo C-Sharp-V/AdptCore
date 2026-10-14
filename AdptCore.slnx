@@ -5,4 +5,7 @@
   <Project Path="AdptCore/AdptCore.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="Test/AdptCore.Test/AdptCore.Test.csproj">
+    <Platform Project="x64" />
+  </Project>
 </Solution>
