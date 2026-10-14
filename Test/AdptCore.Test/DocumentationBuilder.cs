@@ -1,0 +1,47 @@
+namespace CSharpV.Adpt.Core.Test;
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+internal static class DocumentationBuilder
+{
+    public const string AssemblyName = "TestAssembly";
+    public const string DefaultAssembly = $"<assembly><name>{AssemblyName}</name></assembly>";
+    public const string ArgumentCref = "T:System.ArgumentException";
+    public const string ArgumentNullCref = "T:System.ArgumentNullException";
+    public const string ArgumentOutOfRangeCref = "T:System.ArgumentOutOfRangeException";
+    public const string InvalidOperationCref = "T:System.InvalidOperationException";
+
+    public static string Build(params IEnumerable<string> members)
+        => BuildWithAssembly(DefaultAssembly, members);
+
+    public static string BuildWithAssembly(string assembly, params IEnumerable<string> members)
+        => $"""
+            <?xml version="1.0"?>
+            <doc>
+            {assembly}
+            <members>
+            {string.Join(Environment.NewLine, members)}
+            </members>
+            </doc>
+            """;
+
+    public static MemoryStream CreateStream(params IEnumerable<string> members)
+        => Sample.ToStream(Build(members));
+
+    public static string TypeMember(string fullName)
+        => $"""<member name="T:{fullName}"><summary>Type.</summary></member>""";
+
+    public static string MethodMember(string fullName, params IEnumerable<string> children)
+        => $"""<member name="M:{fullName}"><summary>Method.</summary>{string.Concat(children)}</member>""";
+
+    public static string Param(string name)
+        => $"""<param name="{name}">Parameter.</param>""";
+
+    public static string ExceptionTag(string cref, string description)
+        => $"""<exception cref="{cref}">{description}</exception>""";
+
+    public static string InheritDocTag(string cref)
+        => $"""<inheritdoc cref="{cref}"/>""";
+}

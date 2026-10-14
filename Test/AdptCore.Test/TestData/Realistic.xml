@@ -1,0 +1,139 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Sample.Text</name>
+    </assembly>
+    <members>
+        <member name="T:Sample.Text.TextBuffer">
+            <summary>
+            A text buffer.
+            </summary>
+        </member>
+        <member name="M:Sample.Text.TextBuffer.#ctor(System.String)">
+            <summary>
+            Initializes a new instance of the <see cref="T:Sample.Text.TextBuffer"/> class.
+            </summary>
+            <param name="text">The initial text.</param>
+            <exception cref="T:System.ArgumentNullException"><paramref name="text" /> is <see langword="null" />.</exception>
+        </member>
+        <member name="P:Sample.Text.TextBuffer.Text">
+            <summary>
+            Gets the text.
+            </summary>
+        </member>
+        <member name="F:Sample.Text.TextBuffer.DefaultCapacity">
+            <summary>
+            The default capacity.
+            </summary>
+        </member>
+        <member name="E:Sample.Text.TextBuffer.Changed">
+            <summary>
+            Occurs when the text changes.
+            </summary>
+        </member>
+        <member name="M:Sample.Text.TextBuffer.Copy(System.String,System.Int32,System.Int32)">
+            <summary>
+            Copies characters.
+            </summary>
+            <param name="buffer">The source.</param>
+            <param name="offset">The start position.</param>
+            <param name="count">The number of characters.</param>
+            <exception cref="T:System.ArgumentNullException"><paramref name="buffer" /> is <see langword="null" />.</exception>
+            <exception cref="T:System.ArgumentOutOfRangeException"><paramref name="offset" /> or <paramref name="count" /> is negative.</exception>
+            <exception cref="T:System.ArgumentException">The sum of <paramref name="offset" /> and <paramref name="count" /> is larger than the <paramref name="buffer" /> length.</exception>
+        </member>
+        <member name="M:Sample.Text.TextBuffer.Rename(System.String)">
+            <summary>
+            Renames the buffer.
+            </summary>
+            <param name="value">The new name.</param>
+            <exception cref="T:System.ArgumentException">
+            <paramref name="value" /> must be
+            a valid identifier.
+            </exception>
+        </member>
+        <member name="M:Sample.Text.TextBuffer.Close">
+            <summary>
+            Closes the buffer.
+            </summary>
+            <exception cref="T:System.InvalidOperationException">The buffer is already closed.</exception>
+        </member>
+        <member name="M:Sample.Text.TextBuffer.SetClass(System.String)">
+            <summary>
+            Sets the class name.
+            </summary>
+            <param name="class">The class name.</param>
+            <exception cref="T:System.ArgumentNullException"><paramref name="class" /> is <see langword="null" />.</exception>
+        </member>
+        <member name="M:Sample.Text.TextBuffer.op_Addition(Sample.Text.TextBuffer,Sample.Text.TextBuffer)">
+            <summary>
+            Concatenates two buffers.
+            </summary>
+            <param name="left">The first buffer.</param>
+            <param name="right">The second buffer.</param>
+            <returns>The concatenation.</returns>
+            <exception cref="T:System.ArgumentNullException"><paramref name="left" /> is <see langword="null" />.</exception>
+            <exception cref="T:System.ArgumentNullException"><paramref name="right" /> is <see langword="null" />.</exception>
+        </member>
+        <member name="T:Sample.Text.TextBuffer.Enumerator">
+            <summary>
+            Enumerates the characters of a buffer.
+            </summary>
+        </member>
+        <member name="M:Sample.Text.TextBuffer.Enumerator.Reset(System.Int32)">
+            <summary>
+            Resets the enumerator to a position.
+            </summary>
+            <param name="position">The position.</param>
+            <exception cref="T:System.ArgumentOutOfRangeException"><paramref name="position" /> is negative or zero.</exception>
+        </member>
+        <member name="T:Sample.Text.Cache`1">
+            <summary>
+            A cache.
+            </summary>
+            <typeparam name="TKey">The type of keys.</typeparam>
+        </member>
+        <member name="M:Sample.Text.Cache`1.GetOrAdd``1(`0,System.Func{`0,``0})">
+            <summary>
+            Gets or adds a value.
+            </summary>
+            <typeparam name="TValue">The type of values.</typeparam>
+            <param name="key">The key.</param>
+            <param name="factory">The factory.</param>
+            <returns>The value.</returns>
+            <exception cref="T:System.ArgumentNullException"><paramref name="key" /> is <see langword="null" />.</exception>
+            <exception cref="T:System.ArgumentNullException"><paramref name="factory" /> is <see langword="null" />.</exception>
+        </member>
+        <member name="T:Sample.Text.IReader">
+            <summary>
+            A reader.
+            </summary>
+        </member>
+        <member name="M:Sample.Text.IReader.Read(System.Int32)">
+            <summary>
+            Reads characters.
+            </summary>
+            <param name="count">The number of characters.</param>
+            <returns>The characters.</returns>
+            <exception cref="T:System.ArgumentOutOfRangeException"><paramref name="count" /> is negative or zero.</exception>
+        </member>
+        <member name="T:Sample.Text.FileReader">
+            <summary>
+            A file reader.
+            </summary>
+        </member>
+        <member name="M:Sample.Text.FileReader.Read(System.Int32)">
+            <inheritdoc cref="M:Sample.Text.IReader.Read(System.Int32)"/>
+        </member>
+        <member name="T:Sample.Text.ReadMode">
+            <summary>
+            Reading modes.
+            </summary>
+        </member>
+        <member name="F:Sample.Text.ReadMode.Text">
+            <summary>
+            Text mode.
+            </summary>
+        </member>
+    </members>
+</doc>

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
@@ -10,7 +10,7 @@
         <EnableNUnitRunner>true</EnableNUnitRunner>
         <RuntimeIdentifier>win-x64</RuntimeIdentifier>
         
-        <RootNamespace>CSharpV.Models.Test</RootNamespace>
+        <RootNamespace>CSharpV.Adpt.Core.Test</RootNamespace>
 
         <NeutralLanguage>en-US</NeutralLanguage>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -24,6 +24,11 @@
 
     <ItemGroup>
         <None Include="..\..\.editorconfig" Link=".editorconfig" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="TestData\*.xml;TestData\*.json" LogicalName="TestData.%(Filename)%(Extension)" />
+        <None Include="TestData\*.txt" />
     </ItemGroup>
 
     <ItemGroup>

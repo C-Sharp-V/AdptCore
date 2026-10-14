@@ -1,0 +1,47 @@
+namespace CSharpV.Adpt.Core.Test;
+
+using System;
+using NUnit.Framework;
+
+[TestFixture]
+internal sealed class CallbackTests
+{
+    [Test]
+    public void TestThrowingCallbackFailsConversion()
+    {
+        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+
+        using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
+        Conversion.Recorder.IsThrowing = true;
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.False);
+        Assert.That(Conversion.Converter.IsConverted, Is.False);
+    }
+
+    [Test]
+    public void TestThrowingCallbackOnErrorStillFails()
+    {
+        const string InvalidMember = """<member name="X"/>""";
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), InvalidMember);
+        Conversion.Recorder.IsThrowingOnError = true;
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.False);
+        Assert.That(Conversion.Converter.IsConverted, Is.False);
+    }
+
+    [Test]
+    public void TestThrowingCallbackOnDeserializationError()
+    {
+        const string NotJson = "not a contract";
+
+        using TestConversion Conversion = TestConversion.FromContractText(NotJson, ConverterOptions.Empty, SampleMembers.FooType);
+        Conversion.Recorder.IsThrowingOnError = true;
+
+        Assert.That(Conversion.Convert(), Is.False);
+    }
+}

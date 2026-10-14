@@ -1,0 +1,117 @@
+{
+    "Hash": "OldHash",
+    "Name": "Sample.Old",
+    "Version": "0.9.0",
+    "Namespaces": [
+        {
+            "Namespace": "Sample.Text",
+            "Types": [
+                {
+                    "Signature": "Sample.Text.TextBuffer",
+                    "Methods": [
+                        {
+                            "Signature": "Copy(System.String,System.Int32,System.Int32)",
+                            "InheritDoc": null,
+                            "Preconditions": [
+                                {
+                                    "Condition": "buffer.Length > 0",
+                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentException" },
+                                    "Description": "Hand made."
+                                },
+                                {
+                                    "Condition": "old condition",
+                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                    "Description": "<paramref name=\"buffer\" /> is <see langword=\"null\" />."
+                                }
+                            ],
+                            "Postconditions": [
+                                { "Condition": "Text.Length >= 0", "Description": "" }
+                            ],
+                            "Exceptions": [
+                                { "Namespace": "System", "TypeName": "InvalidOperationException" }
+                            ],
+                            "NoThrow": false
+                        },
+                        {
+                            "Signature": "Rename(System.String)",
+                            "InheritDoc": null,
+                            "Preconditions": [
+                                {
+                                    "Condition": "value.Length > 0",
+                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentException" },
+                                    "Description": "Hand made."
+                                }
+                            ],
+                            "Postconditions": [],
+                            "Exceptions": [],
+                            "NoThrow": false
+                        },
+                        {
+                            "Signature": "Close",
+                            "InheritDoc": null,
+                            "Preconditions": [],
+                            "Postconditions": [],
+                            "Exceptions": [
+                                { "Namespace": "System", "TypeName": "InvalidOperationException" }
+                            ],
+                            "NoThrow": false
+                        },
+                        {
+                            "Signature": "Removed",
+                            "InheritDoc": null,
+                            "Preconditions": [],
+                            "Postconditions": [],
+                            "Exceptions": [],
+                            "NoThrow": true
+                        }
+                    ]
+                },
+                {
+                    "Signature": "Sample.Text.OldType",
+                    "Methods": [
+                        {
+                            "Signature": "Run",
+                            "InheritDoc": null,
+                            "Preconditions": [],
+                            "Postconditions": [],
+                            "Exceptions": [],
+                            "NoThrow": false
+                        }
+                    ]
+                },
+                {
+                    "Signature": "Sample.Text.FileReader",
+                    "Methods": [
+                        {
+                            "Signature": "Read(System.Int32)",
+                            "InheritDoc": null,
+                            "Preconditions": [
+                                {
+                                    "Condition": "count > 0",
+                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentOutOfRangeException" },
+                                    "Description": "<paramref name=\"count\" /> is negative or zero."
+                                }
+                            ],
+                            "Postconditions": [],
+                            "Exceptions": [],
+                            "NoThrow": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "Namespace": "Sample.Gone",
+            "Types": [
+                {
+                    "Signature": "Sample.Gone.Old",
+                    "Methods": []
+                }
+            ]
+        },
+        {
+            "Namespace": "Sample.Empty",
+            "Types": []
+        }
+    ]
+}

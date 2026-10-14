@@ -107,7 +107,7 @@ Multiple `Converter` instances can be created and their methods executed concurr
 
 The (only) constructor is internal to make sure only the `ConverterFactory` class can create instances of `Converter`.
 
-It's a primary constructor, taking as parameters values provided to the `Create` method of `ConverterFactory`.
+It takes as parameters values provided to the `Create` method of `ConverterFactory`.
 
 ### Properties
 
@@ -551,6 +551,14 @@ To let the list of patterns and conditions evolve without having to recompile th
 ### Support Of Other Prefixes
 
 The core library currently only supports the `T` or `M` prefixes in the `name` attribute of a `<member>` element. This support could be extended to more prefixes such as `E` and `F`.
+
+### Culture Option
+
+The core library currently uses the current culture to format messages in `PrintPatterns` and `PrintStats`. The client should be able to specify which culture to use, keeping the current culture the default.
+
+### Description normalization
+
+The exception description depends on how the implementation reads the content of the `<exception>` element. We should normalize the way child tags are read, to keep the whitespace before `/>` consistent, for instance.
 
 [csharp-definition-annex-d]: https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/documentation-comments
 [csharp-definition-keywords]: https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/lexical-structure#644-keywords

@@ -1,0 +1,153 @@
+namespace CSharpV.Adpt.Core.Test;
+
+using System;
+using System.Text.Json;
+using CSharpV.Models;
+using NUnit.Framework;
+
+[TestFixture]
+internal sealed class ContractDeserializationTests
+{
+    [Test]
+    public void TestNotJson()
+    {
+        const string NotJson = "not a contract";
+
+        using TestConversion Conversion = TestConversion.FromContractText(NotJson, ConverterOptions.Empty, SampleMembers.FooType);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+    }
+
+    [Test]
+    public void TestEmptyContractStream()
+    {
+        using TestConversion Conversion = TestConversion.FromContractText(string.Empty, ConverterOptions.Empty, SampleMembers.FooType);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+    }
+
+    [Test]
+    public void TestNullJson()
+    {
+        const string Null = "null";
+
+        using TestConversion Conversion = TestConversion.FromContractText(Null, ConverterOptions.Empty, SampleMembers.FooType);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+    }
+
+    [Test]
+    public void TestNullCollectionInJson()
+    {
+        const string Null = "null";
+        const string Json = $$"""{"Namespaces":{{Null}}}""";
+
+        using TestConversion Conversion = TestConversion.FromContractText(Json, ConverterOptions.Empty, SampleMembers.FooType);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+    }
+
+    [Test]
+    public void TestInvalidContract()
+    {
+        AssemblyContract Contract = ContractBuilder.Assembly(ContractBuilder.Namespace("1Ns"));
+
+        using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+    }
+
+    [Test]
+    public void TestDuplicateNamespaces()
+    {
+        AssemblyContract Contract = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace), ContractBuilder.Namespace(SampleMembers.Namespace));
+
+        using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+    }
+
+    [Test]
+    public void TestJsonOptionsUsedForInputAndOutput()
+    {
+        JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
+        ConverterOptions Options = new() { JsonOptions = JsonOptions };
+        AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
+
+        using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
+        bool IsSuccess = Conversion.Convert();
+        string OutputText = Conversion.ReadOutputText();
+        AssemblyContract Output = Conversion.ReadOutput();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Output.Version, Is.EqualTo(ContractBuilder.AssemblyVersion));
+        Assert.That(Output.Namespaces, Is.EqualTo(Expected.Namespaces));
+        Assert.That(OutputText, Does.Contain("\"namespaces\""));
+        Assert.That(OutputText, Does.Contain("\n"));
+    }
+
+    [Test]
+    public void TestFailingReadConverter()
+    {
+        JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(isFailingOnRead: true) } };
+        ConverterOptions Options = new() { JsonOptions = JsonOptions };
+
+        using TestConversion Conversion = TestConversion.FromContractText(ContractBuilder.ToText(SampleMembers.FooContract()), Options, SampleMembers.FooType);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.HasErrors, Is.True);
+    }
+
+    [Test]
+    public void TestFailingWriteConverter()
+    {
+        JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(isFailingOnRead: false) } };
+        ConverterOptions Options = new() { JsonOptions = JsonOptions };
+
+        using TestConversion Conversion = TestConversion.FromContractText(ContractBuilder.ToText(SampleMembers.FooContract()), Options, SampleMembers.FooType);
+
+        Assert.That(Conversion.Convert, Throws.TypeOf<NotSupportedException>());
+    }
+
+    [Test]
+    public void TestJsonOptionsNotModified()
+    {
+        JsonSerializerOptions JsonOptions = new();
+        ConverterOptions Options = new() { JsonOptions = JsonOptions };
+
+        using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(JsonOptions.IsReadOnly, Is.False);
+        Assert.That(JsonOptions.TypeInfoResolverChain, Is.Empty);
+    }
+
+    [Test]
+    public void TestReadOnlyJsonOptions()
+    {
+        ConverterOptions Options = new() { JsonOptions = DataModelJsonContext.Default.Options };
+        AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
+
+        using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+}

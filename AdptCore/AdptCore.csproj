@@ -6,8 +6,8 @@
         <Nullable>enable</Nullable>
         <Platforms>x64</Platforms>
 
-        <AssemblyName>CSharpV.AdptCore</AssemblyName>
-        <RootNamespace>CSharpV.AdptCore</RootNamespace>
+        <AssemblyName>CSharpV.Adpt.Core</AssemblyName>
+        <RootNamespace>CSharpV.Adpt.Core</RootNamespace>
         <Version>1.0.0</Version>
         <Authors>David Le Bansais</Authors>
         <Company />
@@ -83,10 +83,14 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="1.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModel" Version="1.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModelExtensions-Debug" Version="1.1.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModelExtensions" Version="1.1.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.13" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="1.0.1" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel" Version="1.0.1" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModelExtensions-Debug" Version="1.1.1" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModelExtensions" Version="1.1.1" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
     </ItemGroup>
 
     <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SolutionDir)'!='*Undefined*'">

@@ -1,0 +1,114 @@
+namespace CSharpV.Adpt.Core.Test;
+
+using System;
+using System.Buffers.Text;
+using System.IO;
+using System.Security.Cryptography;
+using CSharpV.Models;
+using NUnit.Framework;
+
+[TestFixture]
+internal sealed class EndToEndTests
+{
+    private const string Version = "1.0.0";
+
+    [TestCase(TestDataLoader.RealisticContract)]
+    [TestCase(TestDataLoader.RealisticExpected)]
+    public void TestContractDataValid(string name)
+    {
+        using MemoryStream Stream = TestDataLoader.Load(name);
+
+        Assert.That(ContractBuilder.FromStream(Stream).IsValid, Is.True);
+    }
+
+    [Test]
+    public void TestRealisticConversion()
+    {
+        using MemoryStream ExpectedStream = TestDataLoader.Load(TestDataLoader.RealisticExpected);
+        AssemblyContract Expected = ContractBuilder.FromStream(ExpectedStream);
+
+        using TestConversion Conversion = CreateRealistic();
+        string ExpectedHash = Base64Url.EncodeToString(SHA256.HashData(Conversion.DocumentationStream.ToArray()));
+        bool IsSuccess = Conversion.Convert();
+        AssemblyContract Output = Conversion.ReadOutput();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Output.Name, Is.EqualTo(Expected.Name));
+        Assert.That(Output.Version, Is.EqualTo(Expected.Version));
+        Assert.That(Output.Hash, Is.EqualTo(ExpectedHash));
+        Assert.That(Output.Namespaces, Is.EqualTo(Expected.Namespaces));
+        Assert.That(Output.IsValid, Is.True);
+    }
+
+    [Test]
+    public void TestRealisticAlteredMethods()
+    {
+        string[] Expected =
+        [
+            "Sample.Text.TextBuffer.#ctor(System.String).",
+            "Sample.Text.TextBuffer.Copy(System.String,System.Int32,System.Int32).",
+            "Sample.Text.TextBuffer.SetClass(System.String).",
+            "Sample.Text.TextBuffer.op_Addition(Sample.Text.TextBuffer,Sample.Text.TextBuffer).",
+            "Sample.Text.TextBuffer.Enumerator.Reset(System.Int32).",
+            "Sample.Text.Cache`1.GetOrAdd``1(`0,System.Func{`0,``0}).",
+            "Sample.Text.IReader.Read(System.Int32).",
+            "Sample.Text.FileReader.Read(System.Int32).",
+        ];
+
+        using TestConversion Conversion = CreateRealistic();
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
+    }
+
+    [Test]
+    public void TestRealisticStats()
+    {
+        string[] Expected =
+        [
+            "Number of methods: 10.",
+            "Number of patterns converted: 11.",
+            "Number of patterns not converted: 1.",
+            "Number of methods for which at least one pattern was converted: 7.",
+            "Number of methods for which all patterns were converted: 7.",
+        ];
+
+        using TestConversion Conversion = CreateRealistic();
+        Assert.That(Conversion.Convert(), Is.True);
+        Conversion.Recorder.Clear();
+
+        Conversion.Converter.PrintStats();
+
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
+    }
+
+    [Test]
+    public void TestRealisticPatterns()
+    {
+        string[] Expected =
+        [
+            """Pattern '<paramref name="|P1|"/> is null.' found 5 time(s).""",
+            """Pattern '<paramref name="|P2|"/> is null.' found 2 time(s).""",
+            """Pattern '<paramref name="|P1|"/> is negative or zero.' found 2 time(s).""",
+            """Pattern 'The sum of <paramref name="|P2|"/> and <paramref name="|P3|"/> is larger than the <paramref name="|P1|"/> length.' found 1 time(s).""",
+            """Pattern '<paramref name="|P2|"/> or <paramref name="|P3|"/> is negative.' found 1 time(s).""",
+            """Pattern '<paramref name="|P1|"/> must be a valid identifier.' found 1 time(s).""",
+        ];
+
+        using TestConversion Conversion = CreateRealistic();
+        Assert.That(Conversion.Convert(), Is.True);
+        Conversion.Recorder.Clear();
+
+        Conversion.Converter.PrintPatterns(maxPatternToDisplay: 10);
+
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
+    }
+
+    private static TestConversion CreateRealistic()
+        => TestConversion.FromStreams(TestDataLoader.Load(TestDataLoader.RealisticDocumentation),
+                                      TestDataLoader.Load(TestDataLoader.RealisticContract),
+                                      new ConverterOptions { Version = Version, DisplayAlteredMethods = true });
+}
