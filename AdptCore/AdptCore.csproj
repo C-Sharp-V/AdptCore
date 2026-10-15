@@ -10,7 +10,7 @@
         <RootNamespace>CSharpV.Adpt.Core</RootNamespace>
         <Version>1.0.0</Version>
         <Authors>David Le Bansais</Authors>
-        <Company />
+        <Company>C-Sharp-V</Company>
         <Product />
         <Title>C#V ADPT Core Library</Title>
         <Description>Core Library of the C#V Assembly Documentation Parser Tool.</Description>
