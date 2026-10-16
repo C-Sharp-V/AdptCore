@@ -80,6 +80,24 @@ internal sealed class ContractDeserializationTests
     }
 
     [Test]
+    public void TestContractWithExtendedParameters()
+    {
+        const string Signature = "Bar(System.String[]@,System.Int32*[])";
+        const string InheritedSignature = "Bar(System.String[0:,0:]@)";
+
+        MethodContract Inherited = ContractBuilder.InheritedMethod(Signature, new FullMethodName("Ns", "IBase", InheritedSignature));
+        AssemblyContract Contract = SampleMembers.FooContract(Inherited);
+        string Method = DocumentationBuilder.MethodMember($"{SampleMembers.TypeFullName}.{Signature}", DocumentationBuilder.InheritDocTag($"M:Ns.IBase.{InheritedSignature}"));
+
+        using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, Method);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Contract.Namespaces));
+    }
+
+    [Test]
     public void TestJsonOptionsUsedForInputAndOutput()
     {
         JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };

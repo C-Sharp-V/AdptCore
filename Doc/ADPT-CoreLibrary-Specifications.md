@@ -29,11 +29,13 @@ All classes are grouped in the `CSharpV.Adpt.Core` namespace.
 
 ### Versioning
 
-This is the specification of version 1.1 of the core library. It references:
-+ Version 1.1 of the [data model][data-model-spec].
-+ Version 1.2 of the [data model extensions][data-model-extensions-spec].
+This is the specification of version 1.2 of the core library. It references:
++ Version 1.2 of the [data model][data-model-spec].
++ Version 1.3 of the [data model extensions][data-model-extensions-spec].
 
 Version 1.1 adds support for the empty `<inheritdoc/>` element (see the [Method Parsing](#method-parsing) section). It requires version 1.2 of the data model extensions, in which a `MethodContract` object whose `InheritDoc` member is `FullMethodName.Empty` can be valid.
+
+Version 1.2 adds support for methods with parameters that are arrays, pointers, or passed by reference (see the [Method Parsing](#method-parsing) section). It requires version 1.2 of the data model, which extends the method signature format to represent these parameters, and version 1.3 of the data model extensions, which accepts this format. A documentation file or a code contract that is accepted by version 1.1 is still accepted, and converted with the same result.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -191,7 +193,7 @@ The code contract stream is deserialized using `System.Text.Json`, and using the
 
 If deserialization fails an error message is issued and the method exits immediately, returning `false`. All forms of failures are included, for instance exceptions due to an invalid `JsonOptions`.
 
-The code contract is then checked for validity using the corresponding property defined in the data model extensions. If invalid, an error message is issued and the method exits immediately, returning `false`. A method contract whose `InheritDoc` member is `FullMethodName.Empty`, as produced by a previous conversion of an empty `<inheritdoc/>` element, is valid.
+The code contract is then checked for validity using the corresponding property defined in the data model extensions. If invalid, an error message is issued and the method exits immediately, returning `false`. A method contract whose `InheritDoc` member is `FullMethodName.Empty`, as produced by a previous conversion of an empty `<inheritdoc/>` element, is valid. So is a method signature, in the `Signature` member of a method contract or in its `InheritDoc` member, with parameters that are arrays, pointers, or passed by reference.
 
 Next we create several dictionaries. These dictionaries are used to identify types and methods that are no longer documented and should be removed from the code contract.
 
@@ -282,6 +284,11 @@ It also rejects method names that are not identifiers or `#ctor` (the supported 
 
 Also note that the documentation file does not tell an operator or a finalizer from an ordinary method with the same name (`op_Addition`, `Finalize`). The library does not try to: such members are processed as ordinary methods.
 
+The method signature format of the data model follows the format of the documentation IDs written by the C# compiler, including for parameters that are arrays (`System.Int32[]`, `System.Double[0:,0:]`), pointers (`System.Byte*`), or passed by reference (`System.Int32@`, for a parameter declared with `ref`, `ref readonly`, `out` or `in`). The method signature is therefore taken as is from the `name` attribute, without conversion. As a consequence:
++ A method with such parameters is processed like any other method.
++ The documentation file does not tell the `ref`, `ref readonly`, `out` and `in` modifiers apart, and neither does the library.
++ A method signature that the data model extensions reject is an error. This includes parameters whose type is or contains a function pointer, parameter types nested deeper than the limit of the data model extensions, and arrays whose rank exceeds that of .NET.
+
 `<param>`, `<exception>` and `<inheritdoc>` elements are checked for validity.
 
 Validity of `<param>`:
@@ -308,7 +315,7 @@ Validity of `<inheritdoc>`:
 + There can be at most one `<inheritdoc>` element. More than one is an error.
 + There must be no `<param>` or `<exception>` elements. Mixing inherited and explicit documentation is not supported.
 + This element can have no `cref` attribute. It is then called an empty `<inheritdoc/>` element: the documentation is inherited, but the method it is inherited from is not named.
-+ If this element has a `cref` attribute, its value must begin with `M:` followed by a valid full method signature as defined by [the data model extensions specification][data-model-extensions-spec]. This is checked using the `TryParseFullMethodSignature` method of the data model extensions. This method returns a `FullMethodName` object when successful. In particular, an empty `cref` attribute (`cref=""`) is invalid.
++ If this element has a `cref` attribute, its value must begin with `M:` followed by a valid full method signature as defined by [the data model extensions specification][data-model-extensions-spec]. This is checked using the `TryParseFullMethodSignature` method of the data model extensions. This method returns a `FullMethodName` object when successful. In particular, an empty `cref` attribute (`cref=""`) is invalid. As for the method signature in the `name` attribute, parameters of the inherited method can be arrays, pointers, or passed by reference.
 
 The `<inheritdoc>` element value is ignored, only the `cref` attribute is considered.
 

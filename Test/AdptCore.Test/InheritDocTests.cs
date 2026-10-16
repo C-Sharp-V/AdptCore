@@ -26,6 +26,23 @@ internal sealed class InheritDocTests
     }
 
     [Test]
+    public void TestInheritDocWithExtendedParameters()
+    {
+        const string InheritedSignature = "Bar(System.String[0:,0:][],System.Int32@,System.Byte*)";
+
+        string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag($"M:Ns.IBase.{InheritedSignature}"));
+        MethodContract Inherited = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMethodName("Ns", "IBase", InheritedSignature));
+        AssemblyContract Expected = SampleMembers.FooContract(Inherited);
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
     public void TestInheritDocValueIgnored()
     {
         string Method = MethodMember(SampleMembers.MethodFullName, $"""<inheritdoc cref="{BaseCref}">Some <b>text</b>.</inheritdoc>""");
@@ -118,6 +135,8 @@ internal sealed class InheritDocTests
     [TestCase("""<inheritdoc cref="M:Bar(System.String)"/>""", "M:Bar(System.String)")]
     [TestCase("""<inheritdoc cref="M:Ns.IBase.Bar()"/>""", "M:Ns.IBase.Bar()")]
     [TestCase("""<inheritdoc cref="M:Ns.IBase`1.Bar(`1)"/>""", "M:Ns.IBase`1.Bar(`1)")]
+    [TestCase("""<inheritdoc cref="M:Ns.IBase.Bar(System.String@@)"/>""", "M:Ns.IBase.Bar(System.String@@)")]
+    [TestCase("""<inheritdoc cref="M:Ns.IBase.Bar(System.String[0:])"/>""", "M:Ns.IBase.Bar(System.String[0:])")]
     public void TestInvalidInheritDoc(string inheritDoc, string cref)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, inheritDoc);

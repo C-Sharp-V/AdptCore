@@ -1,6 +1,7 @@
 namespace CSharpV.Adpt.Core.Test;
 
 using System;
+using System.Linq;
 using CSharpV.Models;
 using NUnit.Framework;
 using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
@@ -36,34 +37,50 @@ internal sealed class MethodParsingTests
     [TestCase("Ns.Foo.Bar(string)")]
     [TestCase("Ns.Foo.System#IDisposable#Dispose")]
     [TestCase("Ns.Foo.Inner.Bar")]
+    [TestCase("Ns.Foo.Bar(System.String@@)")]
+    [TestCase("Ns.Foo.Bar(System.String@[])")]
+    [TestCase("Ns.Foo.Bar(System.Collections.Generic.List{System.String@})")]
+    [TestCase("Ns.Foo.Bar(System.String[0:])")]
+    [TestCase("Ns.Foo.Bar(System.String[,])")]
+    [TestCase("Ns.Foo.Bar(System.String[1:5])")]
+    [TestCase("Ns.Foo.Bar(=FUNC:System.Void(System.Int32))")]
+    [TestCase("Ns.Foo.Bar(`0[])")]
     public void TestUnsupportedMethodSignature(string fullName)
-    {
-        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, MethodMember(fullName));
-
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported method signature in '{fullName}'."]));
-    }
+        => AssertUnsupportedMethodSignature(fullName);
 
     [TestCase("#ctor(System.String)")]
     [TestCase("op_Addition(System.String)")]
     [TestCase("Finalize(System.String)")]
     [TestCase("Bar``1(System.String)")]
     [TestCase("Bar(System.Collections.Generic.List{System.String})")]
+    [TestCase("Bar(System.String[])")]
+    [TestCase("Bar(System.String[0:,0:])")]
+    [TestCase("Bar(System.String[0:,0:][])")]
+    [TestCase("Bar(System.Byte*)")]
+    [TestCase("Bar(System.Int32*[])")]
+    [TestCase("Bar(System.String@)")]
+    [TestCase("Bar(System.String[]@)")]
+    [TestCase("Bar(System.String,System.Int32@,System.Byte*)")]
+    [TestCase("Bar(System.Collections.Generic.List{System.String[]})")]
+    [TestCase("Bar``1(``0[],System.Collections.Generic.List{``0*}@)")]
     public void TestValidMethodSignature(string signature)
-    {
-        string Method = MethodMember($"{SampleMembers.TypeFullName}.{signature}",
-                                     Param(SampleMembers.ParamName),
-                                     ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
-        AssemblyContract Expected = SampleMembers.FooContract(ContractBuilder.Method(signature, SampleMembers.NullPrecondition));
+        => AssertValidMethodSignature(signature);
 
-        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+    [Test]
+    public void TestMaxArrayRank()
+        => AssertValidMethodSignature($"Bar(System.String{ArraySuffix(MaxArrayRank)})");
 
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(IsSuccess, Is.True);
-        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
-    }
+    [Test]
+    public void TestArrayRankAboveLimit()
+        => AssertUnsupportedMethodSignature($"{SampleMembers.TypeFullName}.Bar(System.String{ArraySuffix(MaxArrayRank + 1)})");
+
+    [Test]
+    public void TestMaxNestingDepth()
+        => AssertValidMethodSignature($"Bar(System.String{JaggedArraySuffix(StringFormatHelper.MaxNestingDepth)})");
+
+    [Test]
+    public void TestNestingDepthAboveLimit()
+        => AssertUnsupportedMethodSignature($"{SampleMembers.TypeFullName}.Bar(System.String{JaggedArraySuffix(StringFormatHelper.MaxNestingDepth + 1)})");
 
     [TestCase("<param/>", "")]
     [TestCase("""<param name="">Empty.</param>""", "")]
@@ -173,4 +190,51 @@ internal sealed class MethodParsingTests
         Assert.That(IsSuccess, Is.True);
         Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Contract.Namespaces));
     }
+
+    [Test]
+    public void TestUndocumentedMethodWithExtendedParametersRemoved()
+    {
+        AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method("Old(System.String[]@,System.Byte*)"), SampleMembers.BarContract);
+        AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
+
+        using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, SampleMembers.BarMethod);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    private static void AssertValidMethodSignature(string signature)
+    {
+        string Method = MethodMember($"{SampleMembers.TypeFullName}.{signature}",
+                                     Param(SampleMembers.ParamName),
+                                     ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
+        AssemblyContract Expected = SampleMembers.FooContract(ContractBuilder.Method(signature, SampleMembers.NullPrecondition));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    private static void AssertUnsupportedMethodSignature(string fullName)
+    {
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, MethodMember(fullName));
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported method signature in '{fullName}'."]));
+    }
+
+    private static string ArraySuffix(int rank)
+        => $"[{string.Join(',', Enumerable.Repeat("0:", rank))}]";
+
+    private static string JaggedArraySuffix(int depth)
+        => string.Concat(Enumerable.Repeat("[]", depth));
+
+    // The rank limit of .NET arrays, applied by the data model extensions but not exposed by them.
+    private const int MaxArrayRank = 32;
 }
