@@ -29,9 +29,11 @@ All classes are grouped in the `CSharpV.Adpt.Core` namespace.
 
 ### Versioning
 
-This is the specification of version 1.0 of the core library. It references:
-+ Version 1.0 of the [data model][data-model-spec].
-+ Version 1.1 of the [data model extensions][data-model-extensions-spec].
+This is the specification of version 1.1 of the core library. It references:
++ Version 1.1 of the [data model][data-model-spec].
++ Version 1.2 of the [data model extensions][data-model-extensions-spec].
+
+Version 1.1 adds support for the empty `<inheritdoc/>` element (see the [Method Parsing](#method-parsing) section). It requires version 1.2 of the data model extensions, in which a `MethodContract` object whose `InheritDoc` member is `FullMethodName.Empty` can be valid.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -189,7 +191,7 @@ The code contract stream is deserialized using `System.Text.Json`, and using the
 
 If deserialization fails an error message is issued and the method exits immediately, returning `false`. All forms of failures are included, for instance exceptions due to an invalid `JsonOptions`.
 
-The code contract is then checked for validity using the corresponding property defined in the data model extensions. If invalid, an error message is issued and the method exits immediately, returning `false`.
+The code contract is then checked for validity using the corresponding property defined in the data model extensions. If invalid, an error message is issued and the method exits immediately, returning `false`. A method contract whose `InheritDoc` member is `FullMethodName.Empty`, as produced by a previous conversion of an empty `<inheritdoc/>` element, is valid.
 
 Next we create several dictionaries. These dictionaries are used to identify types and methods that are no longer documented and should be removed from the code contract.
 
@@ -305,14 +307,16 @@ While the exception description may contain child tags, it is treated as plain t
 Validity of `<inheritdoc>`:
 + There can be at most one `<inheritdoc>` element. More than one is an error.
 + There must be no `<param>` or `<exception>` elements. Mixing inherited and explicit documentation is not supported.
-+ This element must contain a `cref` attribute with value a string.
-+ The string must begin with `M:` followed by a valid full method signature as defined by [the data model extensions specification][data-model-extensions-spec]. This is checked using the `TryParseFullMethodSignature` method of the data model extensions. This method returns a `FullMethodName` object when successful.
++ This element can have no `cref` attribute. It is then called an empty `<inheritdoc/>` element: the documentation is inherited, but the method it is inherited from is not named.
++ If this element has a `cref` attribute, its value must begin with `M:` followed by a valid full method signature as defined by [the data model extensions specification][data-model-extensions-spec]. This is checked using the `TryParseFullMethodSignature` method of the data model extensions. This method returns a `FullMethodName` object when successful. In particular, an empty `cref` attribute (`cref=""`) is invalid.
 
 The `<inheritdoc>` element value is ignored, only the `cref` attribute is considered.
 
-Finding an invalid `<inheritdoc>` is an error. Note that we don't support an empty `<inheritdoc/>` element, the documentation must point to the inherited method from the base class or interface.
+Finding an invalid `<inheritdoc>` is an error.
 
-If the `<inheritdoc>` is valid, the `FullMethodName` object obtained from parsing the part that follows `M:` in the `cref` attribute is called the inherited method signature.
+If the `<inheritdoc>` is valid, the inherited method signature is:
++ For an empty `<inheritdoc/>` element, `FullMethodName.Empty`, as specified in [the data model specification][data-model-spec]. The library does not try to find the method the documentation is inherited from, typically in the base class or in an implemented interface: the documentation file does not contain the information needed to do so. This is left to the code that uses the code contract.
++ Otherwise, the `FullMethodName` object obtained from parsing the part that follows `M:` in the `cref` attribute.
 
 ### Valid Method Parsing
 
@@ -323,7 +327,7 @@ If a `<member>` element is a valid method, then according to the rules of the pr
 + The method has zero or more exception descriptors, and for each of them:
   * The exception type is either `System.ArgumentException`, `System.ArgumentNullException` or `System.ArgumentOutOfRangeException`.
   * The exception description is a non-empty string.
-+ The method may have an inherited method signature, in which case the lists of parameters and exceptions are empty.
++ The method may have an inherited method signature, possibly `FullMethodName.Empty`, in which case the lists of parameters and exceptions are empty.
 
 The `MethodCount` field is incremented. This count encompasses all valid methods, whether they have an explicit or inherited documentation.
 
@@ -352,7 +356,7 @@ Note that the search is done in the code contract as updated by previous members
 
 ### Method Contract Merge
 
-If there is an inherited method signature the `InheritDoc` of the `MethodContract` object is replaced in the current method code contract, the `Preconditions`, `Postconditions` and `Exceptions` members are cleared, and `NoThrow` is set to `false`, removing the previous contract. This form of merge doesn't fail.
+If there is an inherited method signature the `InheritDoc` of the `MethodContract` object is replaced in the current method code contract, the `Preconditions`, `Postconditions` and `Exceptions` members are cleared, and `NoThrow` is set to `false`, removing the previous contract. This form of merge doesn't fail. This applies to an empty `<inheritdoc/>` element as well: `InheritDoc` is then set to `FullMethodName.Empty`.
 
 Otherwise preconditions in this method contract are merged with parameters and exceptions from the `<member>` element. This merge preserves every existing precondition that does not match a new one by `Exception` and `Description`, whether it was written by hand or generated by a previous conversion.
 

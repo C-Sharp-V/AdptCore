@@ -27,7 +27,7 @@ internal sealed record DocumentedMethod
     public ImmutableArray<DocumentedException> Exceptions { get; init; } = [];
 
     /// <summary>
-    /// Gets the inherited method signature, or <see langword="null"/> if the documentation is explicit. The default is <see langword="null"/>.
+    /// Gets the inherited method signature, <see cref="FullMethodName.Empty"/> if the documentation is inherited from a method that is not named, or <see langword="null"/> if the documentation is explicit. The default is <see langword="null"/>.
     /// </summary>
     public FullMethodName? InheritDoc { get; init; }
     #endregion

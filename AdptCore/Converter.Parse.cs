@@ -229,7 +229,14 @@ public sealed partial class Converter
         if (explicitElementCount > 0)
             return ReportError($"<inheritdoc> mixed with <param> or <exception> elements in '{methodFullName}'.");
 
-        string Cref = inheritDocList[0].Attribute(CrefAttributeName)?.Value ?? string.Empty;
+        // An empty <inheritdoc/> does not name the inherited method: the code that uses the contract finds it.
+        if (inheritDocList[0].Attribute(CrefAttributeName) is not XAttribute CrefAttribute)
+        {
+            inheritDoc = FullMethodName.Empty;
+            return true;
+        }
+
+        string Cref = CrefAttribute.Value;
 
         if (!Cref.StartsWith(MethodPrefix, StringComparison.Ordinal) || !StringFormatHelper.TryParseFullMethodSignature(Cref[MethodPrefix.Length..], out FullMethodName InheritedMethod))
             return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{methodFullName}'.");
