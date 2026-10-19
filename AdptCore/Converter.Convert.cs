@@ -42,7 +42,7 @@ public sealed partial class Converter
 
         ConversionState State = new(Contract);
 
-        if (!ParseDocumentationOrReport(State))
+        if (!ParseDocumentationOrReport(State) || !CheckNoPendingMethod(State))
             return false;
 
         CloseUp(State);

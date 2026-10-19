@@ -30,5 +30,20 @@ internal sealed record DocumentedMethod
     /// Gets the inherited method signature, <see cref="FullMethodName.Empty"/> if the documentation is inherited from a method that is not named, or <see langword="null"/> if the documentation is explicit. The default is <see langword="null"/>.
     /// </summary>
     public FullMethodName? InheritDoc { get; init; }
+
+    /// <summary>
+    /// Gets the receiver name of an instance member of an extension block. The default is the empty string, for a method without receiver.
+    /// </summary>
+    public string Receiver { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the name of the extension member that the documentation is inherited from, for an implementation method. The default is the empty string.
+    /// </summary>
+    public string ExtensionMemberName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets a value indicating whether the method is an accessor of an extension property. The default is <see langword="false"/>.
+    /// </summary>
+    public bool IsExtensionPropertyAccessor { get; init; }
     #endregion
 }

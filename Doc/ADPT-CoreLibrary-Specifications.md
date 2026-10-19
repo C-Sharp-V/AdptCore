@@ -29,13 +29,15 @@ All classes are grouped in the `CSharpV.Adpt.Core` namespace.
 
 ### Versioning
 
-This is the specification of version 1.2 of the core library. It references:
+This is the specification of version 1.3 of the core library. It references:
 + Version 1.2 of the [data model][data-model-spec].
 + Version 1.3 of the [data model extensions][data-model-extensions-spec].
 
 Version 1.1 adds support for the empty `<inheritdoc/>` element (see the [Method Parsing](#method-parsing) section). It requires version 1.2 of the data model extensions, in which a `MethodContract` object whose `InheritDoc` member is `FullMethodName.Empty` can be valid.
 
 Version 1.2 adds support for methods with parameters that are arrays, pointers, or passed by reference (see the [Method Parsing](#method-parsing) section). It requires version 1.2 of the data model, which extends the method signature format to represent these parameters, and version 1.3 of the data model extensions, which accepts this format. A documentation file or a code contract that is accepted by version 1.1 is still accepted, and converted with the same result.
+
+Version 1.3 adds support for the extension blocks of C# 14 (see the [Extension Blocks](#extension-blocks) section). It requires no new version of the data model or of the data model extensions: the names that the compiler generates for extension blocks are read from the documentation file, but never written to the code contract. A documentation file or a code contract that is accepted by version 1.2 is still accepted, and converted with the same result.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -233,6 +235,9 @@ We start with some variables that are initially the empty string, or zero:
 + The current type name.
 + The type parameter count.
 + The current type full name.
++ The current grouping type name and the current receiver name, used for extension blocks (see the [Extension Blocks](#extension-blocks) section).
+
+We also start with an empty pending method table, described in the same section.
 
 ### Member Parsing
 
@@ -255,6 +260,8 @@ If the first character is neither `T` nor `M` the `<member>` element is ignored.
 ### Type Parsing
 
 If the first character is `T` the member is a type.
+
+If the attribute content is the name of a marker type, as defined in the [Extension Blocks](#extension-blocks) section, the member is processed as specified in that section, and the rest of this section does not apply. Otherwise, the current grouping type name and the current receiver name are reset to the empty string, and the member is processed as follows.
 + The type full name is then the attribute content, and we know it is not empty.
 + The type full name must follow the format specified in [the data model specification][data-model-spec], *Declaring Type Signature* section, using the `TryParseDeclaringTypeSignature` method from the data model extensions. Having a type full name that does not meet this format is an error.
 + A namespace and type can be extracted from a valid value. They are then saved:
@@ -276,6 +283,7 @@ If the first character is `M` the member is a method.
 + Finding a method full name that does not start with the current type full name followed by a dot, or if the current type full name is empty, is an error.
 + The method signature is then the substring of the content after the current type full name with the dot discarded.
 + Having a method signature that is empty is an error.
++ If the method signature begins with `<G>$`, the member is a skeleton member, processed as specified in the [Extension Blocks](#extension-blocks) section, and the rest of this section does not apply.
 + The method signature must follow the format specified in [the data model specification][data-model-spec], *Method Signature* section. Having a method signature that does not meet this format is an error. When checking the method signature with `TryParseMethodSignature` the count of generic type parameters for the enclosing type is the type parameter count.
 
 Note that the rules on the current type full name matching the beginning of the method full name reject files where a type is not documented. This is expected, only fully documented types are supported.
@@ -316,6 +324,7 @@ Validity of `<inheritdoc>`:
 + There must be no `<param>` or `<exception>` elements. Mixing inherited and explicit documentation is not supported.
 + This element can have no `cref` attribute. It is then called an empty `<inheritdoc/>` element: the documentation is inherited, but the method it is inherited from is not named.
 + If this element has a `cref` attribute, its value must begin with `M:` followed by a valid full method signature as defined by [the data model extensions specification][data-model-extensions-spec]. This is checked using the `TryParseFullMethodSignature` method of the data model extensions. This method returns a `FullMethodName` object when successful. In particular, an empty `cref` attribute (`cref=""`) is invalid. As for the method signature in the `name` attribute, parameters of the inherited method can be arrays, pointers, or passed by reference.
++ As an exception to the previous rule, a `cref` attribute that begins with `M:` or `P:` followed by the current type full name and `.<G>$` names a member of an extension block. Its validity is checked as specified in the [Extension Blocks](#extension-blocks) section.
 
 The `<inheritdoc>` element value is ignored, only the `cref` attribute is considered.
 
@@ -323,6 +332,7 @@ Finding an invalid `<inheritdoc>` is an error.
 
 If the `<inheritdoc>` is valid, the inherited method signature is:
 + For an empty `<inheritdoc/>` element, `FullMethodName.Empty`, as specified in [the data model specification][data-model-spec]. The library does not try to find the method the documentation is inherited from, typically in the base class or in an implemented interface: the documentation file does not contain the information needed to do so. This is left to the code that uses the code contract.
++ For a `cref` attribute that names a member of an extension block, there is no inherited method signature. The method is an implementation method or an extension property accessor, processed as specified in the [Extension Blocks](#extension-blocks) section.
 + Otherwise, the `FullMethodName` object obtained from parsing the part that follows `M:` in the `cref` attribute.
 
 ### Valid Method Parsing
@@ -339,6 +349,8 @@ If a `<member>` element is a valid method, then according to the rules of the pr
 The `MethodCount` field is incremented. This count encompasses all valid methods, whether they have an explicit or inherited documentation.
 
 With the namespace name, the type name and the method signature, we check if the method exists in the list of methods in the undocumented method table. If it exists the method is removed from the list.
+
+If the method is an implementation method, it is added to the pending method table, and we loop to consider the next member: the search and the merge described below are deferred until the corresponding skeleton member is read (see the [Extension Blocks](#extension-blocks) section). For any other method, they take place now.
 
 We look in the code contract for all namespaces, types and methods for a match:
 + For a `NamespaceContract` object the value of `Namespace` must match the current namespace name.
@@ -365,7 +377,7 @@ Note that the search is done in the code contract as updated by previous members
 
 If there is an inherited method signature the `InheritDoc` of the `MethodContract` object is replaced in the current method code contract, the `Preconditions`, `Postconditions` and `Exceptions` members are cleared, and `NoThrow` is set to `false`, removing the previous contract. This form of merge doesn't fail. This applies to an empty `<inheritdoc/>` element as well: `InheritDoc` is then set to `FullMethodName.Empty`.
 
-Otherwise preconditions in this method contract are merged with parameters and exceptions from the `<member>` element. This merge preserves every existing precondition that does not match a new one by `Exception` and `Description`, whether it was written by hand or generated by a previous conversion.
+Otherwise preconditions in this method contract are merged with parameters and exceptions from the `<member>` element, and with the receiver for an instance member of an extension block. This merge preserves every existing precondition that does not match a new one by `Exception` and `Description`, whether it was written by hand or generated by a previous conversion.
 
 If the preconditions merge is successful the result is a new collection of `Precondition` items. The new preconditions replace old ones in the current method code contract. In this case, `InheritDoc` is set to `null`; `Postconditions`, `Exceptions` and `NoThrow` members are left untouched.
 
@@ -379,9 +391,159 @@ If `DisplayAlteredMethods` is `true` in options, and the merge was successful, w
 
 We then loop to consider the next member.
 
+### Extension Blocks
+
+C# 14 adds extension blocks, declared in a static class with `extension(Type receiver) { ... }`. The compiler writes several `<member>` elements for each member of an extension block. The rest of this section is informative until the [Names](#names) subsection.
+
+#### Documentation File Format
+
+For the following source code:
+
+```csharp
+namespace Ns;
+
+public static class E
+{
+    /// <param name="s">The receiver.</param>
+    extension(string s)
+    {
+        /// <param name="count">The count.</param>
+        /// <exception cref="System.ArgumentNullException"><paramref name="s"/> is null.</exception>
+        /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="count"/> is negative or zero.</exception>
+        public string Repeat(int count) => s;
+
+        /// <param name="value">The value.</param>
+        /// <exception cref="System.ArgumentNullException"><paramref name="value"/> is null.</exception>
+        public static string Make(string value) => value;
+
+        /// <summary>Gets the length.</summary>
+        public int Len => s.Length;
+    }
+}
+```
+
+The compiler of the .NET 10 SDK writes the following documentation (`<summary>` elements are omitted):
+
+```xml
+<member name="T:Ns.E">
+</member>
+<member name="M:Ns.E.Repeat(System.String,System.Int32)">
+    <inheritdoc cref="M:Ns.E.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Repeat(System.Int32)"/>
+</member>
+<member name="M:Ns.E.Make(System.String)">
+    <inheritdoc cref="M:Ns.E.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Make(System.String)"/>
+</member>
+<member name="M:Ns.E.get_Len(System.String)">
+    <inheritdoc cref="P:Ns.E.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Len"/>
+</member>
+<member name="T:Ns.E.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.&lt;M&gt;$E31DE6B380D238974A52AE2E6A456BB0">
+    <param name="s">The receiver.</param>
+</member>
+<member name="M:Ns.E.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Repeat(System.Int32)">
+    <param name="count">The count.</param>
+    <exception cref="T:System.ArgumentNullException"><paramref name="s"/> is null.</exception>
+    <exception cref="T:System.ArgumentOutOfRangeException"><paramref name="count"/> is negative or zero.</exception>
+</member>
+<member name="M:Ns.E.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Make(System.String)">
+    <param name="value">The value.</param>
+    <exception cref="T:System.ArgumentNullException"><paramref name="value"/> is null.</exception>
+</member>
+<member name="P:Ns.E.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Len">
+</member>
+```
+
+In this section, names are given as they are read from the XML, after `&lt;` and `&gt;` are replaced with `<` and `>`.
+
+The `<member>` elements are:
++ An implementation method in the static class, for each documented method of the block. It is the method that callers bind to. For an instance member, its first parameter is the receiver. Its documentation only contains an `<inheritdoc>` element whose `cref` attribute names the skeleton member.
++ For a property, its accessors are written as implementation methods (`get_Len(System.String)`), with a `P:` prefix in the `cref` attribute.
++ After all other members of the static class, a marker type for each block that has a documentation comment. It holds the documentation of the block, in particular the `<param>` element of the receiver. A block without a documentation comment has no marker type.
++ After each marker type, a skeleton member for each documented member of the block. It holds the documentation written on the member, without the receiver: its signature doesn't include the receiver parameter. The skeleton member doesn't tell a static member from an instance member.
+
+The marker type and the skeleton members are members of a grouping type, `<G>$` followed by a hash, that is not documented. Several blocks with the same receiver type share one grouping type, and therefore the same name prefix for their skeleton members, but each documented block has its own marker type. Their receivers can have different names. The grouping type of a generic block has type parameters, and its name ends with `` `n ``, with `n` the number of type parameters.
+
+The library writes a contract for the implementation method, which is the one callers bind to. It reads the marker types and the skeleton members to get the documentation, but never adds them to the code contract.
+
+#### Names
+
+The rest of this section is normative.
+
+A grouping type name is a string made of `<G>$`, followed by one or more ASCII letters or digits, optionally followed by `` ` `` and a decimal number greater than zero with no leading zero. This number is the grouping arity. If it is absent, the grouping arity is zero.
+
+A marker type name is a string made of `<M>$`, followed by one or more ASCII letters or digits.
+
+The name of a marker type is the current type full name, followed by a dot, a grouping type name, a dot and a marker type name. The current type full name must not be empty.
+
+The name of an extension member is the current type full name, followed by a dot, a grouping type name, a dot and a method signature. The method signature must follow the format specified in [the data model specification][data-model-spec], *Method Signature* section, and is checked with `TryParseMethodSignature` with the grouping arity as the count of generic type parameters for the enclosing type. This method signature is called the skeleton signature.
+
+Only the format of the compiler of the .NET 10 SDK is supported. A type name that contains `<G>$` but is not the name of a marker type is rejected as specified in the [Type Parsing](#type-parsing) section, and is therefore an error.
+
+#### Pending Method Table
+
+The pending method table maps a string, the name of an extension member, to a list of pending methods. A pending method holds the following:
++ The current namespace name, current type name and current type full name when the implementation method was read.
++ The method signature of the implementation method.
++ The number of parameters of the implementation method, obtained from `TryParseMethodSignature`.
+
+#### Marker Types
+
+When a type member is a marker type:
++ There can be zero or one `<param>` child element. More than one is an error. If there is one, it is checked for validity as specified in the [Method Parsing](#method-parsing) section.
++ `<exception>` and `<inheritdoc>` elements are ignored.
++ The grouping type name in the name of the marker type becomes the current grouping type name.
++ The value of the `name` attribute of the `<param>` element becomes the current receiver name. Without a `<param>` element, the current receiver name is the empty string.
+
+The current namespace name, the current type name, the type parameter count, the current type full name and the undocumented type table are not changed. The marker type is not added to the code contract.
+
+#### Implementation Methods
+
+A method whose `<inheritdoc>` element has a `cref` attribute that begins with `M:` followed by the current type full name and `.<G>$` is an implementation method. The rest of the `cref` attribute after `M:` must be the name of an extension member, otherwise it is an error.
+
+An implementation method is a valid method, processed as specified in the [Valid Method Parsing](#valid-method-parsing) section: the `MethodCount` field is incremented and the method is removed from the undocumented method table. Then a pending method is created from it and added at the end of the list associated with the name of the extension member in the pending method table. If the table has no entry for this name, one is created with an empty list first.
+
+Note that this also applies to an ordinary method of the static class that inherits its documentation from an extension member of the same class: it receives the documentation of that member.
+
+#### Extension Property Accessors
+
+A method whose `<inheritdoc>` element has a `cref` attribute that begins with `P:` followed by the current type full name and `.<G>$` is an extension property accessor. The rest of the `cref` attribute is not checked.
+
+An extension property accessor is ignored, like a property: the [Valid Method Parsing](#valid-method-parsing) section does not apply. The `MethodCount` field is not incremented, the undocumented method table is not changed, and nothing is added to the code contract. As a consequence, a method contract for this accessor in the code contract input stream is removed when [closing up](#closing-up).
+
+The `<member>` elements of extension properties themselves, with a `P:` prefix, are ignored as specified in the [Member Parsing](#member-parsing) section.
+
+#### Skeleton Members
+
+When a method member is a skeleton member:
++ The attribute content must be the name of an extension member, otherwise it is an error.
++ `<param>`, `<exception>` and `<inheritdoc>` elements are checked for validity as specified in the [Method Parsing](#method-parsing) section, and the inherited method signature, if any, is obtained the same way. A `cref` attribute of `<inheritdoc>` that names a member of an extension block is an error: inheriting the documentation of an extension member from another extension member is not supported.
++ The receiver name of the skeleton member is the current receiver name if the grouping type name in the name of the extension member is the current grouping type name. Otherwise, it is the empty string.
++ The attribute content must be a key of the pending method table, otherwise it is an error. The entry is removed from the table, and its list of pending methods is processed in order.
+
+A skeleton member is not a valid method in the sense of the [Valid Method Parsing](#valid-method-parsing) section: the `MethodCount` field is not incremented, the undocumented method table is not changed, and the skeleton member is not added to the code contract.
+
+For each pending method, the number of parameters of the implementation method is compared to the number of parameters of the skeleton signature:
++ If it is greater by one, the member is an instance member, and the first parameter of the implementation method is the receiver.
++ If they are equal, the member is a static member.
++ Otherwise it is an error.
+
+The parameters of the pending method are the parameters of the skeleton member, obtained from its `<param>` elements. The receiver is not one of them: for an instance member, the receiver name of the skeleton member is used as the receiver of the pending method, as specified in the [Converting Exceptions To Preconditions](#converting-exceptions-to-preconditions) section. For a static member, or if the receiver name is the empty string, the pending method has no receiver.
+
+The exceptions and the inherited method signature of the pending method are those of the skeleton member.
+
+The pending method is then processed as specified in the [Valid Method Parsing](#valid-method-parsing) section, from the search in the code contract onward, using the namespace name, type name, type full name and method signature of the pending method instead of the current values. This includes the [Method Contract Merge](#method-contract-merge) and the [After Merge](#after-merge) sections, except that we don't loop to consider the next member until all pending methods of the list have been processed. In particular, when the skeleton member has explicit documentation, `InheritDoc` is set to `null` in the method contract of the implementation method, and the message sent when `DisplayAlteredMethods` is `true` names the implementation method.
+
+For example, the documentation file in the [Documentation File Format](#documentation-file-format) section produces:
++ For `Repeat(System.String,System.Int32)`, the receiver `s` and the parameter `count`, and the preconditions `s is not null` and `count > 0`, from the patterns `<paramref name="|R|"/> is null.` and `<paramref name="|P1|"/> is negative or zero.`.
++ For `Make(System.String)`, the parameter `value`, and the precondition `value is not null`.
++ Nothing for `get_Len(System.String)`.
+
+Note that a block without a documentation comment has no marker type. The receiver name of its skeleton members is then the receiver name of the last marker type read, if it has the same grouping type name, or the empty string. In both cases, a pattern that names the receiver of this block is not converted, because it contains a `<paramref>` element that was not replaced.
+
 ### Closing Up
 
-After all members have been enumerated the documentation stream is reset back to position 0, then we calculate the byte-based hash from start to end using SHA256. The hash is then converted to a string in Base64URL format with no padding and the code contract is updated with this new hash.
+After all members have been enumerated, the pending method table must be empty. A pending method left in the table, for which no skeleton member was found, is an error.
+
+The documentation stream is reset back to position 0, then we calculate the byte-based hash from start to end using SHA256. The hash is then converted to a string in Base64URL format with no padding and the code contract is updated with this new hash.
 
 The library does not try to handle the case where the documentation stream is modified between the parsing phase and the hash calculation phase. It is the responsibility of the caller to avoid this situation.
 
@@ -410,13 +572,14 @@ This section describes how preconditions that already exist in a method code con
 We begin with the following:
 + A list of `Precondition` items.
 + A list of parameters. Each parameter is a valid identifier as defined in the data model specification.
++ An optional receiver, for an instance member of an extension block (see the [Extension Blocks](#extension-blocks) section). The receiver is a valid identifier as defined in the data model specification.
 + A list of exceptions. Each exception has a type that is either `System.ArgumentException`, `System.ArgumentNullException` or `System.ArgumentOutOfRangeException`, and a non-empty description string.
 
 If the list of exceptions is empty, the merge fails immediately.
 
 Otherwise, we loop through all exceptions, and for each of them do the following.
 
-First we try to obtain a new `Precondition` object from the parameters and this exception. How to obtain it is described in the [Converting Exceptions To Preconditions](#converting-exceptions-to-preconditions) section.
+First we try to obtain a new `Precondition` object from the parameters, the receiver if any, and this exception. How to obtain it is described in the [Converting Exceptions To Preconditions](#converting-exceptions-to-preconditions) section.
 
 If we can obtain the new precondition we try to find a match in the existing list of `Precondition` items. A match is found if:
 + The `Exception` member in the existing `Precondition` matches the exception type: the `Namespace` and `TypeName` members both match.
@@ -450,13 +613,16 @@ The sorted collection is then returned as the merged list of preconditions.
 
 The conversion takes place with the following data taken from parsing the documentation stream:
 + A list of parameters. Each parameter is a valid identifier as defined in the data model specification.
++ An optional receiver, a valid identifier as defined in the data model specification.
 + An exception.
   * The exception type that is either `System.ArgumentException`, `System.ArgumentNullException` or `System.ArgumentOutOfRangeException`.
   * The exception description is a non-empty string.
 
 For each parameter, we try to find a corresponding `<paramref name="parameter"/>` (with `"parameter"` replaced with the parameter identifier, keeping quotes). If found, we replace the occurrence in the description with `<paramref name="|Pn|"/>` where `n` is the nth parameter, starting at one. For example, the replacement for a reference to the first parameter will be with the string `<paramref name="|P1|"/>`.
 
-Any whitespace between `"` and `/>` in the source string is discarded before trying to find the corresponding parameter. Other formatting that would be a valid `paramref` element in the documentation, such as a line break, is not supported.
+If there is a receiver, after the parameters we try to find a corresponding `<paramref name="receiver"/>` in the same way, with `"receiver"` replaced with the receiver identifier, and if found we replace the occurrence with `<paramref name="|R|"/>`. The receiver is not numbered: in `Repeat(int count)`, a member of `extension(string s)`, `count` is `|P1|` and `s` is `|R|`.
+
+Any whitespace between `"` and `/>` in the source string is discarded before trying to find the corresponding parameter or receiver. Other formatting that would be a valid `paramref` element in the documentation, such as a line break, is not supported.
 
 Then, each occurrence of `<see langword="keyword"/>` where `"keyword"` is either `"true"`, `"false"` or `"null"` is replaced with `true`, `false` and `null`, respectively. For example, `<see langword="true"/>` is replaced with `true`.
 
@@ -473,6 +639,8 @@ Once `paramref` and `see langword` have been replaced, formatting is normalized:
 
 The result is a (normalized) sentence, now called a pattern, that is compared to a list of known patterns, each pattern being associated to a condition.
 
+A known pattern that contains `|R|` is only considered if there is a receiver. Without a receiver, a description cannot produce such a pattern unless it contains `<paramref name="|R|"/>` literally, and this rule keeps the result of a conversion without receiver the same as in version 1.2.
+
 If a match is found, the `ConvertedPatternCount` field is incremented.
 
 In any case, whether a match is found or not, `EncounteredPatternTable` is updated. If the pattern already exists in `EncounteredPatternTable` we increment its count; otherwise, we add the pattern to that table, with the initial count value set to one.
@@ -483,6 +651,7 @@ The table below provides the list of known patterns and their associated conditi
 | ------- | --------- |
 | `<paramref name="\|P1\|"/> is null.` | `\|P1\| is not null` |
 | `<paramref name="\|P2\|"/> is null.` | `\|P2\| is not null` |
+| `<paramref name="\|R\|"/> is null.` | `\|R\| is not null` |
 | `<paramref name="\|P2\|"/> was outside the bounds of <paramref name="\|P1\|"/>, or <paramref name="\|P3\|"/> was negative, or the range specified by the combination of <paramref name="\|P2\|"/> and <paramref name="\|P3\|"/> exceed the length of <paramref name="\|P1\|"/>.` | `\|P2\| >= 0 && \|P3\| >= 0 && \|P2\| + \|P3\| <= \|P1\|.Length` |
 | `<paramref name="\|P2\|"/> is outside the bounds of <paramref name="\|P1\|"/>. -or- <paramref name="\|P3\|"/> is negative. -or- The range specified by the combination of <paramref name="\|P2\|"/> and <paramref name="\|P3\|"/> exceeds the length of <paramref name="\|P1\|"/>.` | `\|P2\| >= 0 && \|P3\| >= 0 && \|P2\| + \|P3\| <= \|P1\|.Length` |
 | `The sum of <paramref name="\|P2\|"/> and <paramref name="\|P3\|"/> is larger than the <paramref name="\|P1\|"/> length.` | `\|P2\| + \|P3\| <= \|P1\|.Length` |
@@ -491,7 +660,7 @@ The table below provides the list of known patterns and their associated conditi
 | `<paramref name="\|P2\|"/> is negative, or is greater than the length of <paramref name="\|P1\|"/>.` | `\|P2\| >= 0 && \|P2\| <= \|P1\|.Length` |
 
 If the pattern matches one of them, we take the corresponding condition and generate a new `Precondition` object:
-+ The `Condition` member is the condition found when looking for the pattern. Any occurrence of `|Pn|` with `n` the n-th parameter is replaced with the parameter name. For example, if the name of the second parameter is `buffer` and the pattern `<paramref name="|P2|"/> is null.` is found, the condition should read `buffer is not null`. When the parameter name is a keyword, as listed by the `keyword` production in the [*Keywords* section of the C# language definition][csharp-definition-keywords], the substitution adds a `@` prefix: if the parameter name is `class` then the resulting condition is `@class is not null`. Contextual keywords are not prefixed.
++ The `Condition` member is the condition found when looking for the pattern. Any occurrence of `|Pn|` with `n` the n-th parameter is replaced with the parameter name, and any occurrence of `|R|` with the receiver name. For example, if the name of the second parameter is `buffer` and the pattern `<paramref name="|P2|"/> is null.` is found, the condition should read `buffer is not null`. When the parameter or receiver name is a keyword, as listed by the `keyword` production in the [*Keywords* section of the C# language definition][csharp-definition-keywords], the substitution adds a `@` prefix: if the parameter name is `class` then the resulting condition is `@class is not null`. Contextual keywords are not prefixed.
 + The `Exception` member is the exception type.
 + The `Description` member is the exception description, before any replacement.
 
@@ -562,6 +731,14 @@ To let the list of patterns and conditions evolve without having to recompile th
 ### Support Of Other Prefixes
 
 The core library currently only supports the `T` or `M` prefixes in the `name` attribute of a `<member>` element. This support could be extended to more prefixes such as `E` and `F`.
+
+### Extension Properties
+
+Extension properties are ignored, like ordinary properties (see the [Extension Blocks](#extension-blocks) section). If properties become supported, the accessors of extension properties could be supported the same way as extension methods.
+
+### Inheriting From Extension Members
+
+The core library only supports an `<inheritdoc>` element that names an extension member in a method of the same static class. Inheriting the documentation of an extension member from a method of another type, or from another extension member, could be supported by resolving the `cref` attribute the same way, through the pending method table.
 
 ### Culture Option
 

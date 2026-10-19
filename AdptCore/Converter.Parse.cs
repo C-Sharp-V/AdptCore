@@ -2,6 +2,7 @@ namespace CSharpV.Adpt.Core;
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
@@ -84,12 +85,12 @@ public sealed partial class Converter
             return true;
         }
 
-        int Depth = reader.Depth;
         bool IsSuccess = true;
 
         _ = reader.Read();
 
-        while (IsSuccess && !reader.EOF && !(reader.NodeType == XmlNodeType.EndElement && reader.Depth == Depth))
+        // Every child element is read or skipped whole, so the only end element the loop meets is the one of <members>.
+        while (IsSuccess && !reader.EOF && reader.NodeType != XmlNodeType.EndElement)
         {
             if (IsElement(reader, MemberElementName))
                 IsSuccess = ParseMember(state, ReadElement(reader));
@@ -113,14 +114,17 @@ public sealed partial class Converter
 
         return Name[0] switch
         {
-            'T' => ParseType(state, Content),
+            'T' => ParseType(state, Content, member),
             'M' => ParseMethod(state, Content, member),
             _ => true,
         };
     }
 
-    private bool ParseType(ConversionState state, string typeFullName)
+    private bool ParseType(ConversionState state, string typeFullName, XElement member)
     {
+        if (TryParseMarkerName(state.CurrentTypeFullName, typeFullName, out string GroupingName))
+            return ParseMarker(state, typeFullName, GroupingName, member);
+
         if (!StringFormatHelper.TryParseDeclaringTypeSignature(typeFullName, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts))
             return ReportError($"Unsupported type name '{typeFullName}'.");
 
@@ -132,16 +136,33 @@ public sealed partial class Converter
 
     private bool ParseMethod(ConversionState state, string methodFullName, XElement member)
     {
-        if (!TryGetMethodSignature(state, methodFullName, out string Signature) ||
-            !TryParseMethodContent(methodFullName, member, out DocumentedMethod Method))
+        if (!TryGetMethodSignature(state, methodFullName, out string Signature))
+        {
+            Debug.Assert(Signature.Length == 0, "In case of error, the signature is empty.");
+            return false;
+        }
+
+        if (Signature.StartsWith(GroupingPrefix, StringComparison.Ordinal))
+            return ParseSkeleton(state, methodFullName, member);
+
+        if (!TryParseSignature(methodFullName, Signature, state.TypeParameterCount, out int ParameterCount) ||
+            !TryParseMethodContent(methodFullName, member, state.CurrentTypeFullName, out DocumentedMethod Method))
         {
             return false;
         }
 
+        if (Method.IsExtensionPropertyAccessor)
+            return true;
+
         MethodCount++;
         state.SetMethodDocumented(Signature);
+        MethodLocation Location = state.GetCurrentLocation(Signature);
 
-        return MergeMethod(state, Signature, Method);
+        if (Method.ExtensionMemberName.Length == 0)
+            return MergeMethod(state, Location, Method);
+
+        state.AddPendingMethod(Method.ExtensionMemberName, new PendingMethod { Location = Location, ParameterCount = ParameterCount });
+        return true;
     }
 
     private bool TryGetMethodSignature(ConversionState state, string methodFullName, out string signature)
@@ -153,12 +174,25 @@ public sealed partial class Converter
             return ReportError($"Method '{methodFullName}' does not belong to the last documented type.");
 
         signature = methodFullName[Prefix.Length..];
-
-        return (signature.Length > 0 && StringFormatHelper.TryParseMethodSignature(signature, state.TypeParameterCount, out _)) ||
-               ReportError($"Unsupported method signature in '{methodFullName}'.");
+        return true;
     }
 
-    private bool TryParseMethodContent(string methodFullName, XElement member, out DocumentedMethod method)
+    private bool TryParseSignature(string methodFullName, string signature, int typeParameterCount, out int parameterCount)
+    {
+        parameterCount = 0;
+
+        if (signature.Length == 0 ||
+            !StringFormatHelper.TryParseMethodSignature(signature, typeParameterCount, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) Parts))
+        {
+            return ReportError($"Unsupported method signature in '{methodFullName}'.");
+        }
+
+        parameterCount = Parts.Parameters.Count();
+        return true;
+    }
+
+    // An extension type full name that is not empty allows a cref that names a member of an extension block of this type.
+    private bool TryParseMethodContent(string methodFullName, XElement member, string extensionTypeFullName, out DocumentedMethod method)
     {
         method = DocumentedMethod.Empty;
 
@@ -179,16 +213,19 @@ public sealed partial class Converter
         foreach (XElement Exception in ExceptionElementList)
         {
             if (!TryParseException(methodFullName, Exception, out DocumentedException Documented, out bool IsSupported))
+            {
+                Debug.Assert(!IsSupported, "In case of error, the exception is not supported.");
                 return false;
+            }
 
             if (IsSupported)
                 ExceptionList.Add(Documented);
         }
 
-        if (!TryParseInheritDoc(methodFullName, InheritDocList, ParamList.Length + ExceptionElementList.Length, out FullMethodName? InheritDoc))
+        if (!TryParseInheritDoc(methodFullName, InheritDocList, ParamList.Length + ExceptionElementList.Length, extensionTypeFullName, out DocumentedMethod Inherited))
             return false;
 
-        method = new DocumentedMethod { Parameters = [.. ParameterList], Exceptions = [.. ExceptionList], InheritDoc = InheritDoc };
+        method = Inherited with { Parameters = [.. ParameterList], Exceptions = [.. ExceptionList] };
         return true;
     }
 
@@ -216,9 +253,9 @@ public sealed partial class Converter
         return true;
     }
 
-    private bool TryParseInheritDoc(string methodFullName, XElement[] inheritDocList, int explicitElementCount, out FullMethodName? inheritDoc)
+    private bool TryParseInheritDoc(string methodFullName, XElement[] inheritDocList, int explicitElementCount, string extensionTypeFullName, out DocumentedMethod inherited)
     {
-        inheritDoc = null;
+        inherited = DocumentedMethod.Empty;
 
         if (inheritDocList.Length == 0)
             return true;
@@ -232,16 +269,25 @@ public sealed partial class Converter
         // An empty <inheritdoc/> does not name the inherited method: the code that uses the contract finds it.
         if (inheritDocList[0].Attribute(CrefAttributeName) is not XAttribute CrefAttribute)
         {
-            inheritDoc = FullMethodName.Empty;
+            inherited = new DocumentedMethod { InheritDoc = FullMethodName.Empty };
             return true;
         }
 
         string Cref = CrefAttribute.Value;
 
+        if (IsExtensionCref(Cref, PropertyPrefix, extensionTypeFullName))
+        {
+            inherited = new DocumentedMethod { IsExtensionPropertyAccessor = true };
+            return true;
+        }
+
+        if (IsExtensionCref(Cref, MethodPrefix, extensionTypeFullName))
+            return TryParseExtensionCref(methodFullName, Cref, extensionTypeFullName, out inherited);
+
         if (!Cref.StartsWith(MethodPrefix, StringComparison.Ordinal) || !StringFormatHelper.TryParseFullMethodSignature(Cref[MethodPrefix.Length..], out FullMethodName InheritedMethod))
             return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{methodFullName}'.");
 
-        inheritDoc = InheritedMethod;
+        inherited = new DocumentedMethod { InheritDoc = InheritedMethod };
         return true;
     }
 
@@ -263,6 +309,7 @@ public sealed partial class Converter
     private const string CrefAttributeName = "cref";
     private const string TypePrefix = "T:";
     private const string MethodPrefix = "M:";
+    private const string PropertyPrefix = "P:";
     private const string SystemNamespace = "System";
     private const string ArgumentNullExceptionName = "ArgumentNullException";
     private const string ArgumentOutOfRangeExceptionName = "ArgumentOutOfRangeException";

@@ -156,6 +156,39 @@ internal sealed class PatternConversionTests
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Pattern '{Pattern}' found 1 time(s)."]));
     }
 
+    [TestCase("")]
+    [TestCase("   ")]
+    public void TestEmptyDescriptionIgnored(string description)
+    {
+        AssemblyContract Expected = SampleMembers.FooContract();
+
+        using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.TextMethod("Bar", description));
+        bool IsSuccess = Conversion.Convert();
+        Conversion.Recorder.Clear();
+        Conversion.Converter.PrintPatterns(maxPatternToDisplay: 10);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+        Assert.That(Conversion.Recorder.InformationList, Is.Empty);
+    }
+
+    [Test]
+    public void TestNonEmptyElementNotReplacedInPattern()
+    {
+        const string Description = """<paramref name="text">text</paramref> and <paramref name="text" /> are <see langword="null"></see> or <see langword="null" />.""";
+        const string Pattern = """<paramref name="text">text</paramref> and <paramref name="|P1|"/> are <see langword="null"></see> or null.""";
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.TextMethod("Bar", Description));
+        bool IsSuccess = Conversion.Convert();
+        Conversion.Recorder.Clear();
+        Conversion.Converter.PrintPatterns(maxPatternToDisplay: 10);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Pattern '{Pattern}' found 1 time(s)."]));
+    }
+
     private static ImmutableArray<Precondition> ConvertCopy(IEnumerable<string> parameters, params IEnumerable<string> exceptions)
     {
         string Method = MethodMember($"{SampleMembers.TypeFullName}.{CopySignature}", [.. parameters.Select(Param), .. exceptions]);

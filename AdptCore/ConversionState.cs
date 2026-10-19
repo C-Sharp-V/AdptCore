@@ -62,10 +62,26 @@ internal sealed class ConversionState
     /// Gets the current type full name.
     /// </summary>
     public string CurrentTypeFullName { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets the grouping type name of the last marker type read since the current type was set.
+    /// </summary>
+    public string CurrentGroupingName { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets the receiver name of the last marker type read since the current type was set, or the empty string if it has none.
+    /// </summary>
+    public string CurrentReceiverName { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets the pending method table.
+    /// </summary>
+    public PendingMethodDictionary PendingMethodTable { get; } = [];
     #endregion
 
     /// <summary>
     /// Makes a documented type the current type, and removes it from the undocumented type table.
+    /// The current grouping type name and receiver name are reset.
     /// </summary>
     /// <param name="namespaceName">The namespace name.</param>
     /// <param name="typeName">The type name.</param>
@@ -77,9 +93,46 @@ internal sealed class ConversionState
         CurrentTypeName = typeName;
         TypeParameterCount = typeParameterCount;
         CurrentTypeFullName = typeFullName;
+        CurrentGroupingName = string.Empty;
+        CurrentReceiverName = string.Empty;
 
         if (UndocumentedTypeTable.TryGetValue(namespaceName, out List<string>? TypeNameList))
             _ = TypeNameList.Remove(typeName);
+    }
+
+    /// <summary>
+    /// Saves the grouping type name and the receiver name of a marker type.
+    /// </summary>
+    /// <param name="groupingName">The grouping type name.</param>
+    /// <param name="receiverName">The receiver name, or the empty string if the marker type has none.</param>
+    public void SetCurrentMarker(string groupingName, string receiverName)
+    {
+        CurrentGroupingName = groupingName;
+        CurrentReceiverName = receiverName;
+    }
+
+    /// <summary>
+    /// Gets the location of a method of the current type.
+    /// </summary>
+    /// <param name="signature">The method signature.</param>
+    /// <returns>The location of the method.</returns>
+    public MethodLocation GetCurrentLocation(string signature)
+        => new() { Namespace = CurrentNamespace, TypeName = CurrentTypeName, TypeFullName = CurrentTypeFullName, Signature = signature };
+
+    /// <summary>
+    /// Adds an implementation method at the end of the list of pending methods of an extension member.
+    /// </summary>
+    /// <param name="extensionMemberName">The name of the extension member.</param>
+    /// <param name="method">The implementation method.</param>
+    public void AddPendingMethod(string extensionMemberName, PendingMethod method)
+    {
+        if (!PendingMethodTable.TryGetValue(extensionMemberName, out List<PendingMethod>? PendingList))
+        {
+            PendingList = [];
+            PendingMethodTable[extensionMemberName] = PendingList;
+        }
+
+        PendingList.Add(method);
     }
 
     /// <summary>
@@ -96,19 +149,19 @@ internal sealed class ConversionState
     }
 
     /// <summary>
-    /// Finds the contract of a method of the current type, or creates a default one.
+    /// Finds the contract of a method, or creates a default one.
     /// </summary>
-    /// <param name="signature">The method signature.</param>
-    /// <param name="namespaceContract">The contract of the current namespace, found or created.</param>
-    /// <param name="typeContract">The contract of the current type, found or created.</param>
+    /// <param name="location">The location of the method.</param>
+    /// <param name="namespaceContract">The contract of the namespace, found or created.</param>
+    /// <param name="typeContract">The contract of the type, found or created.</param>
     /// <returns>The contract of the method, found or created.</returns>
-    public MethodContract FindCurrentMethod(string signature, out NamespaceContract namespaceContract, out TypeContract typeContract)
+    public MethodContract FindMethod(MethodLocation location, out NamespaceContract namespaceContract, out TypeContract typeContract)
     {
-        namespaceContract = Contract.Namespaces.FirstOrDefault(p => p.Namespace == CurrentNamespace) ?? new(CurrentNamespace, []);
-        typeContract = namespaceContract.Types.FirstOrDefault(p => p.Signature == CurrentTypeFullName) ?? new(CurrentTypeFullName, []);
+        namespaceContract = Contract.Namespaces.FirstOrDefault(p => p.Namespace == location.Namespace) ?? new(location.Namespace, []);
+        typeContract = namespaceContract.Types.FirstOrDefault(p => p.Signature == location.TypeFullName) ?? new(location.TypeFullName, []);
 
-        return typeContract.Methods.FirstOrDefault(p => p.Signature == signature)
-            ?? new(signature, InheritDoc: null, Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: false);
+        return typeContract.Methods.FirstOrDefault(p => p.Signature == location.Signature)
+            ?? new(location.Signature, InheritDoc: null, Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: false);
     }
 
     /// <summary>

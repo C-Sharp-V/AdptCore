@@ -1,0 +1,109 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Sample.Extensions</name>
+    </assembly>
+    <members>
+        <member name="T:Sample.Extensions.TextExtensions">
+            <summary>
+            Extensions for strings, lists and integers.
+            </summary>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.Pad(System.String)">
+            <summary>
+            Pads a text.
+            </summary>
+            <param name="text">The text.</param>
+            <returns>The padded text.</returns>
+            <exception cref="T:System.ArgumentNullException"><paramref name="text" /> is <see langword="null" />.</exception>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.Repeat(System.String,System.Int32)">
+            <inheritdoc cref="M:Sample.Extensions.TextExtensions.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Repeat(System.Int32)"/>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.Make(System.String)">
+            <inheritdoc cref="M:Sample.Extensions.TextExtensions.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Make(System.String)"/>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.get_Len(System.String)">
+            <inheritdoc cref="P:Sample.Extensions.TextExtensions.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Len"/>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.CopyTo(System.String,System.Char[],System.Int32)">
+            <inheritdoc cref="M:Sample.Extensions.TextExtensions.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.CopyTo(System.Char[],System.Int32)"/>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.Padded(System.String)">
+            <inheritdoc cref="M:Sample.Extensions.TextExtensions.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Padded"/>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.AddMany``2(System.Collections.Generic.List{``0},``1,System.Int32@)">
+            <inheritdoc cref="M:Sample.Extensions.TextExtensions.&lt;G&gt;$64B67F85FE78DDA587BDEEBA2FF0A5A2`1.AddMany``1(``0,System.Int32@)"/>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.ParseText(System.String)">
+            <inheritdoc cref="M:Sample.Extensions.TextExtensions.&lt;G&gt;$BA41CFE2B5EDAEB8C1B9062F59ED4D69.ParseText(System.String)"/>
+        </member>
+        <member name="T:Sample.Extensions.TextExtensions.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.&lt;M&gt;$E31DE6B380D238974A52AE2E6A456BB0">
+            <param name="s">The string.</param>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Repeat(System.Int32)">
+            <summary>
+            Repeats the string.
+            </summary>
+            <param name="count">The number of repetitions.</param>
+            <returns>The repeated string.</returns>
+            <exception cref="T:System.ArgumentNullException"><paramref name="s" /> is <see langword="null" />.</exception>
+            <exception cref="T:System.ArgumentOutOfRangeException"><paramref name="count" /> is negative or zero.</exception>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Make(System.String)">
+            <summary>
+            Creates a string.
+            </summary>
+            <param name="value">The value.</param>
+            <returns>The string.</returns>
+            <exception cref="T:System.ArgumentNullException"><paramref name="value" /> is <see langword="null" />.</exception>
+        </member>
+        <member name="P:Sample.Extensions.TextExtensions.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Len">
+            <summary>
+            Gets the length.
+            </summary>
+        </member>
+        <member name="T:Sample.Extensions.TextExtensions.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.&lt;M&gt;$7DEC1F26B9FD125E814434F43CFB8880">
+            <param name="text">The string.</param>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.CopyTo(System.Char[],System.Int32)">
+            <summary>
+            Copies the string to a buffer.
+            </summary>
+            <param name="buffer">The buffer.</param>
+            <param name="offset">The offset in the buffer.</param>
+            <exception cref="T:System.ArgumentNullException"><paramref name="buffer" /> is <see langword="null" />.</exception>
+            <exception cref="T:System.ArgumentOutOfRangeException"><paramref name="offset" /> is negative, or is greater than the length of <paramref name="buffer" />.</exception>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.&lt;G&gt;$34505F560D9EACF86A87F3ED1F85E448.Padded">
+            <inheritdoc cref="M:Sample.Extensions.TextExtensions.Pad(System.String)"/>
+        </member>
+        <member name="T:Sample.Extensions.TextExtensions.&lt;G&gt;$64B67F85FE78DDA587BDEEBA2FF0A5A2`1.&lt;M&gt;$38DDF2C6076256E5AB048D0D2698159E">
+            <typeparam name="T">The type of items.</typeparam>
+            <param name="list">The list.</param>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.&lt;G&gt;$64B67F85FE78DDA587BDEEBA2FF0A5A2`1.AddMany``1(``0,System.Int32@)">
+            <summary>
+            Adds an item.
+            </summary>
+            <typeparam name="U">The type of the item.</typeparam>
+            <param name="item">The item.</param>
+            <param name="count">The number of items.</param>
+            <exception cref="T:System.ArgumentNullException"><paramref name="list" /> is <see langword="null" />.</exception>
+            <exception cref="T:System.ArgumentNullException"><paramref name="item" /> is <see langword="null" />.</exception>
+        </member>
+        <member name="T:Sample.Extensions.TextExtensions.&lt;G&gt;$BA41CFE2B5EDAEB8C1B9062F59ED4D69.&lt;M&gt;$BA41CFE2B5EDAEB8C1B9062F59ED4D69">
+            <summary>
+            Extensions for integers.
+            </summary>
+        </member>
+        <member name="M:Sample.Extensions.TextExtensions.&lt;G&gt;$BA41CFE2B5EDAEB8C1B9062F59ED4D69.ParseText(System.String)">
+            <summary>
+            Parses a text.
+            </summary>
+            <param name="text">The text.</param>
+            <returns>The value.</returns>
+            <exception cref="T:System.ArgumentNullException"><paramref name="text" /> is <see langword="null" />.</exception>
+        </member>
+    </members>
+</doc>

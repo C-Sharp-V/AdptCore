@@ -158,14 +158,14 @@ internal sealed class ConversionStateTests
     }
 
     [Test]
-    public void TestFindCurrentMethodExisting()
+    public void TestFindMethodExisting()
     {
         AssemblyContract Contract = CreateContract();
         ConversionState State = new(Contract);
 
         State.SetCurrentType(Namespace, FooName, typeParameterCount: 0, FooFullName);
 
-        MethodContract Method = State.FindCurrentMethod(StopSignature, out NamespaceContract NamespaceContract, out TypeContract TypeContract);
+        MethodContract Method = State.FindMethod(State.GetCurrentLocation(StopSignature), out NamespaceContract NamespaceContract, out TypeContract TypeContract);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(NamespaceContract, Is.SameAs(Contract.Namespaces[0]));
@@ -174,7 +174,7 @@ internal sealed class ConversionStateTests
     }
 
     [Test]
-    public void TestFindCurrentMethodNewMethod()
+    public void TestFindMethodNewMethod()
     {
         const string NewSignature = "New()";
 
@@ -183,7 +183,7 @@ internal sealed class ConversionStateTests
 
         State.SetCurrentType(Namespace, FooName, typeParameterCount: 0, FooFullName);
 
-        MethodContract Method = State.FindCurrentMethod(NewSignature, out NamespaceContract NamespaceContract, out TypeContract TypeContract);
+        MethodContract Method = State.FindMethod(State.GetCurrentLocation(NewSignature), out NamespaceContract NamespaceContract, out TypeContract TypeContract);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(NamespaceContract, Is.SameAs(Contract.Namespaces[0]));
@@ -192,7 +192,7 @@ internal sealed class ConversionStateTests
     }
 
     [Test]
-    public void TestFindCurrentMethodNewType()
+    public void TestFindMethodNewType()
     {
         const string NewName = "New";
         const string NewFullName = "Ns.New";
@@ -202,7 +202,7 @@ internal sealed class ConversionStateTests
 
         State.SetCurrentType(Namespace, NewName, typeParameterCount: 0, NewFullName);
 
-        MethodContract Method = State.FindCurrentMethod(RunSignature, out NamespaceContract NamespaceContract, out TypeContract TypeContract);
+        MethodContract Method = State.FindMethod(State.GetCurrentLocation(RunSignature), out NamespaceContract NamespaceContract, out TypeContract TypeContract);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(NamespaceContract, Is.SameAs(Contract.Namespaces[0]));
@@ -211,7 +211,7 @@ internal sealed class ConversionStateTests
     }
 
     [Test]
-    public void TestFindCurrentMethodNewNamespace()
+    public void TestFindMethodNewNamespace()
     {
         const string NewNamespace = "New";
         const string NewFullName = "New.Foo";
@@ -219,7 +219,7 @@ internal sealed class ConversionStateTests
         ConversionState State = new(CreateContract());
         State.SetCurrentType(NewNamespace, FooName, typeParameterCount: 0, NewFullName);
 
-        MethodContract Method = State.FindCurrentMethod(RunSignature, out NamespaceContract NamespaceContract, out TypeContract TypeContract);
+        MethodContract Method = State.FindMethod(State.GetCurrentLocation(RunSignature), out NamespaceContract NamespaceContract, out TypeContract TypeContract);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(NamespaceContract, Is.EqualTo(ContractBuilder.Namespace(NewNamespace)));
@@ -234,7 +234,7 @@ internal sealed class ConversionStateTests
         ConversionState State = new(Contract);
 
         State.SetCurrentType(Namespace, FooName, typeParameterCount: 0, FooFullName);
-        MethodContract Method = State.FindCurrentMethod(RunSignature, out NamespaceContract NamespaceContract, out TypeContract TypeContract);
+        MethodContract Method = State.FindMethod(State.GetCurrentLocation(RunSignature), out NamespaceContract NamespaceContract, out TypeContract TypeContract);
         MethodContract Updated = Method with { Preconditions = [SampleMembers.NullPrecondition] };
 
         State.ReplaceOrAdd(NamespaceContract, TypeContract, Updated);
@@ -257,7 +257,7 @@ internal sealed class ConversionStateTests
         ConversionState State = new(Contract);
 
         State.SetCurrentType(NewNamespace, FooName, typeParameterCount: 0, NewFullName);
-        MethodContract Method = State.FindCurrentMethod(RunSignature, out NamespaceContract NamespaceContract, out TypeContract TypeContract);
+        MethodContract Method = State.FindMethod(State.GetCurrentLocation(RunSignature), out NamespaceContract NamespaceContract, out TypeContract TypeContract);
 
         State.ReplaceOrAdd(NamespaceContract, TypeContract, Method);
 

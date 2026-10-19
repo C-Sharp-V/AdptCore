@@ -1,0 +1,97 @@
+// Source of Extensions.xml. To regenerate it, build this file as Extensions.cs in a net10.0 class library
+// with AssemblyName Sample.Extensions, LangVersion 14 and GenerateDocumentationFile set to true, then copy Sample.Extensions.xml.
+
+namespace Sample.Extensions;
+
+using System;
+using System.Collections.Generic;
+
+/// <summary>
+/// Extensions for strings, lists and integers.
+/// </summary>
+public static class TextExtensions
+{
+    /// <summary>
+    /// Pads a text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The padded text.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="text" /> is <see langword="null" />.</exception>
+    public static string Pad(string text) => text;
+
+    /// <param name="s">The string.</param>
+    extension(string s)
+    {
+        /// <summary>
+        /// Repeats the string.
+        /// </summary>
+        /// <param name="count">The number of repetitions.</param>
+        /// <returns>The repeated string.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="s" /> is <see langword="null" />.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="count" /> is negative or zero.</exception>
+        public string Repeat(int count) => s;
+
+        /// <summary>
+        /// Creates a string.
+        /// </summary>
+        /// <param name="value">The value.</param>
+        /// <returns>The string.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="value" /> is <see langword="null" />.</exception>
+        public static string Make(string value) => value;
+
+        /// <summary>
+        /// Gets the length.
+        /// </summary>
+        public int Len => s.Length;
+    }
+
+    /// <param name="text">The string.</param>
+    extension(string text)
+    {
+        /// <summary>
+        /// Copies the string to a buffer.
+        /// </summary>
+        /// <param name="buffer">The buffer.</param>
+        /// <param name="offset">The offset in the buffer.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="buffer" /> is <see langword="null" />.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="offset" /> is negative, or is greater than the length of <paramref name="buffer" />.</exception>
+        public void CopyTo(char[] buffer, int offset)
+        {
+        }
+
+        /// <inheritdoc cref="Pad(string)"/>
+        public string Padded() => text;
+    }
+
+    /// <typeparam name="T">The type of items.</typeparam>
+    /// <param name="list">The list.</param>
+    extension<T>(List<T> list)
+    {
+        /// <summary>
+        /// Adds an item.
+        /// </summary>
+        /// <typeparam name="U">The type of the item.</typeparam>
+        /// <param name="item">The item.</param>
+        /// <param name="count">The number of items.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="list" /> is <see langword="null" />.</exception>
+        /// <exception cref="ArgumentNullException"><paramref name="item" /> is <see langword="null" />.</exception>
+        public void AddMany<U>(U item, ref int count)
+            where U : T
+        {
+        }
+    }
+
+    /// <summary>
+    /// Extensions for integers.
+    /// </summary>
+    extension(int)
+    {
+        /// <summary>
+        /// Parses a text.
+        /// </summary>
+        /// <param name="text">The text.</param>
+        /// <returns>The value.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="text" /> is <see langword="null" />.</exception>
+        public static int ParseText(string text) => 0;
+    }
+}

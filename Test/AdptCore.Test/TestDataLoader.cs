@@ -7,6 +7,7 @@ internal static class TestDataLoader
     public const string RealisticDocumentation = "Realistic.xml";
     public const string RealisticContract = "Realistic.contract.json";
     public const string RealisticExpected = "Realistic.expected.json";
+    public const string ExtensionsDocumentation = "Extensions.xml";
 
     public static MemoryStream Load(string name)
     {

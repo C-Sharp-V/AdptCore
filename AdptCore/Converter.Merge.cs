@@ -12,9 +12,9 @@ using Microsoft.Extensions.Logging;
 /// </content>
 public sealed partial class Converter
 {
-    private bool MergeMethod(ConversionState state, string signature, DocumentedMethod documented)
+    private bool MergeMethod(ConversionState state, MethodLocation location, DocumentedMethod documented)
     {
-        MethodContract Method = state.FindCurrentMethod(signature, out NamespaceContract Namespace, out TypeContract Type);
+        MethodContract Method = state.FindMethod(location, out NamespaceContract Namespace, out TypeContract Type);
 
         if (!TryMergeContract(Method, documented, out MethodContract Merged))
             return true;
@@ -22,7 +22,7 @@ public sealed partial class Converter
         state.ReplaceOrAdd(Namespace, Type, Merged);
 
         return !Options.DisplayAlteredMethods ||
-               TryNotify(LogLevel.Information, $"{state.CurrentNamespace}.{state.CurrentTypeName}.{signature}.");
+               TryNotify(LogLevel.Information, $"{location.Namespace}.{location.TypeName}.{location.Signature}.");
     }
 
     private bool TryMergeContract(MethodContract method, DocumentedMethod documented, out MethodContract merged)
@@ -55,7 +55,7 @@ public sealed partial class Converter
 
         foreach (DocumentedException Exception in documented.Exceptions)
         {
-            if (TryConvertException(documented.Parameters, Exception, out Precondition Converted))
+            if (TryConvertException(documented.Parameters, documented.Receiver, Exception, out Precondition Converted))
             {
                 ConvertedCount++;
                 ReplaceFirstMatchOrAdd(PreconditionList, Converted);
