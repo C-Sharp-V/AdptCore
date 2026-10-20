@@ -51,7 +51,13 @@ internal sealed class EndToEndTests
             "Sample.Text.TextBuffer.SetClass(System.String).",
             "Sample.Text.TextBuffer.op_Addition(Sample.Text.TextBuffer,Sample.Text.TextBuffer).",
             "Sample.Text.TextBuffer.Enumerator.Reset(System.Int32).",
+            "Sample.Text.TextBuffer.Insert(System.Int32,System.String).",
+            "Sample.Text.TextBuffer.op_Implicit(Sample.Text.TextBuffer)~System.String.",
+            "Sample.Text.TextBuffer.System#IDisposable#Dispose.",
+            "Sample.Text.TextBuffer.System#IComparable{Sample#Text#TextBuffer}#CompareTo(Sample.Text.TextBuffer).",
             "Sample.Text.Cache`1.GetOrAdd``1(`0,System.Func{`0,``0}).",
+            "Sample.Text.Cache`1.Entry`1.Set(`0,`1).",
+            "Sample.Text.Cache`1.Remove(Sample.Text.Cache{`0}.Entry{System.String}).",
             "Sample.Text.IReader.Read(System.Int32).",
             "Sample.Text.FileReader.Read(System.Int32).",
         ];
@@ -65,15 +71,33 @@ internal sealed class EndToEndTests
     }
 
     [Test]
+    public void TestRealisticSecondConversion()
+    {
+        using TestConversion First = CreateRealistic();
+        Assert.That(First.Convert(), Is.True);
+        AssemblyContract FirstOutput = First.ReadOutput();
+
+        using TestConversion Second = TestConversion.FromStreams(TestDataLoader.Load(TestDataLoader.RealisticDocumentation),
+                                                                 ContractBuilder.ToStream(FirstOutput),
+                                                                 new ConverterOptions { Version = Version, DisplayAlteredMethods = true });
+        bool IsSuccess = Second.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Second.ReadOutput(), Is.EqualTo(FirstOutput));
+        Assert.That(Second.Recorder.InformationList, Is.Empty);
+    }
+
+    [Test]
     public void TestRealisticStats()
     {
         string[] Expected =
         [
-            "Number of methods: 10.",
-            "Number of patterns converted: 11.",
+            "Number of methods: 17.",
+            "Number of patterns converted: 16.",
             "Number of patterns not converted: 1.",
-            "Number of methods for which at least one pattern was converted: 7.",
-            "Number of methods for which all patterns were converted: 7.",
+            "Number of methods for which at least one pattern was converted: 12.",
+            "Number of methods for which all patterns were converted: 12.",
         ];
 
         using TestConversion Conversion = CreateRealistic();
@@ -90,8 +114,8 @@ internal sealed class EndToEndTests
     {
         string[] Expected =
         [
-            """Pattern '<paramref name="|P1|"/> is null.' found 5 time(s).""",
-            """Pattern '<paramref name="|P2|"/> is null.' found 2 time(s).""",
+            """Pattern '<paramref name="|P1|"/> is null.' found 9 time(s).""",
+            """Pattern '<paramref name="|P2|"/> is null.' found 3 time(s).""",
             """Pattern '<paramref name="|P1|"/> is negative or zero.' found 2 time(s).""",
             """Pattern 'The sum of <paramref name="|P2|"/> and <paramref name="|P3|"/> is larger than the <paramref name="|P1|"/> length.' found 1 time(s).""",
             """Pattern '<paramref name="|P2|"/> or <paramref name="|P3|"/> is negative.' found 1 time(s).""",

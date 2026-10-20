@@ -122,15 +122,19 @@ public sealed partial class Converter
 
     private bool ParseType(ConversionState state, string typeFullName, XElement member)
     {
-        if (TryParseMarkerName(state.CurrentTypeFullName, typeFullName, out string GroupingName))
+        // A marker type follows all the members of its static class, including nested types: it can belong to any documented type.
+        if (state.TryFindDeclaringType(typeFullName, out string MarkerTypeFullName) &&
+            TryParseMarkerName(MarkerTypeFullName, typeFullName, out string GroupingName))
+        {
             return ParseMarker(state, typeFullName, GroupingName, member);
+        }
 
-        if (!StringFormatHelper.TryParseDeclaringTypeSignature(typeFullName, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts))
+        if (!StringFormatHelper.TryParseDeclaringTypeSignature(typeFullName, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts))
             return ReportError($"Unsupported type name '{typeFullName}'.");
 
-        string TypeName = StringFormatHelper.ToTypeName(Parts.Identifier, Parts.GenericParameterCount);
+        string TypeName = StringFormatHelper.ToTypeName(Parts.Segments);
 
-        state.SetCurrentType(Parts.NamespaceQualifiedName, TypeName, Parts.GenericParameterCount, typeFullName);
+        state.AddDocumentedType(Parts.NamespaceQualifiedName, TypeName, Parts.GenericParameterCount, typeFullName);
         return true;
     }
 
@@ -165,15 +169,15 @@ public sealed partial class Converter
         return true;
     }
 
+    // A nested type and its members are written between the members of the type that contains it, so the declaring type is not always the last type read.
     private bool TryGetMethodSignature(ConversionState state, string methodFullName, out string signature)
     {
-        string Prefix = $"{state.CurrentTypeFullName}.";
         signature = string.Empty;
 
-        if (state.CurrentTypeFullName.Length == 0 || !methodFullName.StartsWith(Prefix, StringComparison.Ordinal))
-            return ReportError($"Method '{methodFullName}' does not belong to the last documented type.");
+        if (!state.TrySetCurrentType(methodFullName))
+            return ReportError($"Method '{methodFullName}' does not belong to a documented type.");
 
-        signature = methodFullName[Prefix.Length..];
+        signature = methodFullName[(state.CurrentTypeFullName.Length + 1)..];
         return true;
     }
 
@@ -182,7 +186,7 @@ public sealed partial class Converter
         parameterCount = 0;
 
         if (signature.Length == 0 ||
-            !StringFormatHelper.TryParseMethodSignature(signature, typeParameterCount, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) Parts))
+            !StringFormatHelper.TryParseMethodSignature(signature, typeParameterCount, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) Parts))
         {
             return ReportError($"Unsupported method signature in '{methodFullName}'.");
         }
@@ -198,19 +202,51 @@ public sealed partial class Converter
 
         XElement[] ParamList = [.. member.Elements(ParamElementName)];
         XElement[] ExceptionElementList = [.. member.Elements(ExceptionElementName)];
+        XElement[] PreconditionElementList = [.. member.Elements(PreconditionElementName)];
+        XElement[] PostconditionElementList = [.. member.Elements(PostconditionElementName)];
         XElement[] InheritDocList = [.. member.Elements(InheritDocElementName)];
-        List<string> ParameterList = [];
-        List<DocumentedException> ExceptionList = [];
+        int ExplicitElementCount = ParamList.Length + ExceptionElementList.Length + PreconditionElementList.Length + PostconditionElementList.Length;
 
-        foreach (XElement Param in ParamList)
+        if (!TryParseParams(methodFullName, ParamList, out List<string> ParameterList) ||
+            !TryParseExceptions(methodFullName, ExceptionElementList, out List<DocumentedException> ExceptionList) ||
+            !TryParsePreconditions(methodFullName, PreconditionElementList, out List<Precondition> PreconditionList) ||
+            !TryParsePostconditions(methodFullName, PostconditionElementList, out List<Postcondition> PostconditionList) ||
+            !TryParseInheritDoc(methodFullName, InheritDocList, ExplicitElementCount, extensionTypeFullName, out DocumentedMethod Inherited))
+        {
+            return false;
+        }
+
+        method = Inherited with
+        {
+            Parameters = [.. ParameterList],
+            Exceptions = [.. ExceptionList],
+            DeclaredPreconditions = [.. PreconditionList],
+            DeclaredPostconditions = [.. PostconditionList],
+        };
+
+        return true;
+    }
+
+    private bool TryParseParams(string methodFullName, XElement[] paramList, out List<string> parameterList)
+    {
+        parameterList = [];
+
+        foreach (XElement Param in paramList)
         {
             if (!TryParseParam(methodFullName, Param, out string ParameterName))
                 return false;
 
-            ParameterList.Add(ParameterName);
+            parameterList.Add(ParameterName);
         }
 
-        foreach (XElement Exception in ExceptionElementList)
+        return true;
+    }
+
+    private bool TryParseExceptions(string methodFullName, XElement[] exceptionElementList, out List<DocumentedException> exceptionList)
+    {
+        exceptionList = [];
+
+        foreach (XElement Exception in exceptionElementList)
         {
             if (!TryParseException(methodFullName, Exception, out DocumentedException Documented, out bool IsSupported))
             {
@@ -219,14 +255,69 @@ public sealed partial class Converter
             }
 
             if (IsSupported)
-                ExceptionList.Add(Documented);
+                exceptionList.Add(Documented);
         }
 
-        if (!TryParseInheritDoc(methodFullName, InheritDocList, ParamList.Length + ExceptionElementList.Length, extensionTypeFullName, out DocumentedMethod Inherited))
+        return true;
+    }
+
+    private bool TryParsePreconditions(string methodFullName, XElement[] preconditionElementList, out List<Precondition> preconditionList)
+    {
+        preconditionList = [];
+
+        foreach (XElement Element in preconditionElementList)
+        {
+            if (!TryParsePrecondition(methodFullName, Element, out Precondition Declared))
+                return false;
+
+            preconditionList.Add(Declared);
+        }
+
+        return true;
+    }
+
+    private bool TryParsePostconditions(string methodFullName, XElement[] postconditionElementList, out List<Postcondition> postconditionList)
+    {
+        postconditionList = [];
+
+        foreach (XElement Element in postconditionElementList)
+        {
+            if (!TryParseCondition(methodFullName, Element, PostconditionElementName, out string Condition))
+                return false;
+
+            postconditionList.Add(new Postcondition(Condition, ReadContent(Element).Trim(), ConditionSource.Declared));
+        }
+
+        return true;
+    }
+
+    private bool TryParsePrecondition(string methodFullName, XElement element, out Precondition declared)
+    {
+        string Exception = element.Attribute(ExceptionAttributeName)?.Value ?? string.Empty;
+        declared = Precondition.Empty;
+
+        if (!Exception.StartsWith(TypePrefix, StringComparison.Ordinal) ||
+            !StringFormatHelper.TryParseFullTypeName(Exception[TypePrefix.Length..], out FullTypeName ExceptionType) ||
+            !IsSupportedException(ExceptionType))
+        {
+            return ReportError($"Invalid <{PreconditionElementName}> exception '{Exception}' in '{methodFullName}'.");
+        }
+
+        if (!TryParseCondition(methodFullName, element, PreconditionElementName, out string Condition))
             return false;
 
-        method = Inherited with { Parameters = [.. ParameterList], Exceptions = [.. ExceptionList] };
+        declared = new Precondition(Condition, ExceptionType, ReadContent(element).Trim(), ConditionSource.Declared);
         return true;
+    }
+
+    // The XML reader has already replaced the escaped characters of the attribute, such as &lt; and &amp;.
+    private bool TryParseCondition(string methodFullName, XElement element, string elementName, out string condition)
+    {
+        string Value = element.Attribute(ConditionAttributeName)?.Value ?? string.Empty;
+        condition = Value.Trim();
+
+        return condition.Length > 0 ||
+               ReportError($"Invalid <{elementName}> condition '{Value}' in '{methodFullName}'.");
     }
 
     private bool TryParseParam(string methodFullName, XElement param, out string parameterName)
@@ -264,7 +355,7 @@ public sealed partial class Converter
             return ReportError($"More than one <inheritdoc> element in '{methodFullName}'.");
 
         if (explicitElementCount > 0)
-            return ReportError($"<inheritdoc> mixed with <param> or <exception> elements in '{methodFullName}'.");
+            return ReportError($"<inheritdoc> mixed with <param>, <exception>, <precondition> or <postcondition> elements in '{methodFullName}'.");
 
         // An empty <inheritdoc/> does not name the inherited method: the code that uses the contract finds it.
         if (inheritDocList[0].Attribute(CrefAttributeName) is not XAttribute CrefAttribute)
@@ -304,9 +395,13 @@ public sealed partial class Converter
     private const string MemberElementName = "member";
     private const string ParamElementName = "param";
     private const string ExceptionElementName = "exception";
+    private const string PreconditionElementName = "precondition";
+    private const string PostconditionElementName = "postcondition";
     private const string InheritDocElementName = "inheritdoc";
     private const string NameAttributeName = "name";
     private const string CrefAttributeName = "cref";
+    private const string ExceptionAttributeName = "exception";
+    private const string ConditionAttributeName = "condition";
     private const string TypePrefix = "T:";
     private const string MethodPrefix = "M:";
     private const string PropertyPrefix = "P:";

@@ -8,7 +8,7 @@ using System;
 /// <summary>
 /// A text buffer.
 /// </summary>
-public class TextBuffer
+public class TextBuffer : IDisposable, IComparable<TextBuffer>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="TextBuffer"/> class.
@@ -16,6 +16,11 @@ public class TextBuffer
     /// <param name="text">The initial text.</param>
     /// <exception cref="ArgumentNullException"><paramref name="text" /> is <see langword="null" />.</exception>
     public TextBuffer(string text) => Text = text;
+
+    /// <summary>
+    /// Initializes static members of the <see cref="TextBuffer"/> class.
+    /// </summary>
+    static TextBuffer() { }
 
     /// <summary>
     /// Gets the text.
@@ -88,6 +93,37 @@ public class TextBuffer
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="position" /> is negative or zero.</exception>
         public void Reset(int position) { }
     }
+
+    /// <summary>
+    /// Inserts text.
+    /// </summary>
+    /// <param name="position">The position.</param>
+    /// <param name="value">The text to insert.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="value" /> is <see langword="null" />.</exception>
+    /// <precondition exception="T:System.ArgumentOutOfRangeException" condition="position &gt;= 0 &amp;&amp; position &lt;= Text.Length">
+    /// <paramref name="position" /> is within the text.
+    /// </precondition>
+    /// <postcondition condition="Text.Length == Old(Text.Length) + value.Length">The text grows by the inserted length.</postcondition>
+    public void Insert(int position, string value) { }
+
+    /// <summary>
+    /// Converts a buffer to its text.
+    /// </summary>
+    /// <param name="buffer">The buffer.</param>
+    /// <returns>The text.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="buffer" /> is <see langword="null" />.</exception>
+    public static implicit operator string(TextBuffer buffer) => buffer.Text;
+
+    /// <inheritdoc/>
+    void IDisposable.Dispose() { }
+
+    /// <summary>
+    /// Compares two buffers.
+    /// </summary>
+    /// <param name="other">The other buffer.</param>
+    /// <returns>The comparison result.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="other" /> is <see langword="null" />.</exception>
+    int IComparable<TextBuffer>.CompareTo(TextBuffer? other) => 0;
 }
 
 /// <summary>
@@ -106,6 +142,29 @@ public class Cache<TKey>
     /// <exception cref="ArgumentNullException"><paramref name="key" /> is <see langword="null" />.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="factory" /> is <see langword="null" />.</exception>
     public TValue GetOrAdd<TValue>(TKey key, Func<TKey, TValue> factory) => factory(key);
+
+    /// <summary>
+    /// An entry of the cache.
+    /// </summary>
+    /// <typeparam name="TValue">The type of the value.</typeparam>
+    public class Entry<TValue>
+    {
+        /// <summary>
+        /// Sets the entry.
+        /// </summary>
+        /// <param name="key">The key.</param>
+        /// <param name="value">The value.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="key" /> is <see langword="null" />.</exception>
+        /// <postcondition condition="Key == key">The key is set.</postcondition>
+        public void Set(TKey key, TValue value) { }
+    }
+
+    /// <summary>
+    /// Removes an entry.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="entry" /> is <see langword="null" />.</exception>
+    public void Remove(Entry<string> entry) { }
 }
 
 /// <summary>

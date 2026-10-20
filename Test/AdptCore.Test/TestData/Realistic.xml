@@ -16,6 +16,11 @@
             <param name="text">The initial text.</param>
             <exception cref="T:System.ArgumentNullException"><paramref name="text" /> is <see langword="null" />.</exception>
         </member>
+        <member name="M:Sample.Text.TextBuffer.#cctor">
+            <summary>
+            Initializes static members of the <see cref="T:Sample.Text.TextBuffer"/> class.
+            </summary>
+        </member>
         <member name="P:Sample.Text.TextBuffer.Text">
             <summary>
             Gets the text.
@@ -87,6 +92,37 @@
             <param name="position">The position.</param>
             <exception cref="T:System.ArgumentOutOfRangeException"><paramref name="position" /> is negative or zero.</exception>
         </member>
+        <member name="M:Sample.Text.TextBuffer.Insert(System.Int32,System.String)">
+            <summary>
+            Inserts text.
+            </summary>
+            <param name="position">The position.</param>
+            <param name="value">The text to insert.</param>
+            <exception cref="T:System.ArgumentNullException"><paramref name="value" /> is <see langword="null" />.</exception>
+            <precondition exception="T:System.ArgumentOutOfRangeException" condition="position &gt;= 0 &amp;&amp; position &lt;= Text.Length">
+            <paramref name="position" /> is within the text.
+            </precondition>
+            <postcondition condition="Text.Length == Old(Text.Length) + value.Length">The text grows by the inserted length.</postcondition>
+        </member>
+        <member name="M:Sample.Text.TextBuffer.op_Implicit(Sample.Text.TextBuffer)~System.String">
+            <summary>
+            Converts a buffer to its text.
+            </summary>
+            <param name="buffer">The buffer.</param>
+            <returns>The text.</returns>
+            <exception cref="T:System.ArgumentNullException"><paramref name="buffer" /> is <see langword="null" />.</exception>
+        </member>
+        <member name="M:Sample.Text.TextBuffer.System#IDisposable#Dispose">
+            <inheritdoc/>
+        </member>
+        <member name="M:Sample.Text.TextBuffer.System#IComparable{Sample#Text#TextBuffer}#CompareTo(Sample.Text.TextBuffer)">
+            <summary>
+            Compares two buffers.
+            </summary>
+            <param name="other">The other buffer.</param>
+            <returns>The comparison result.</returns>
+            <exception cref="T:System.ArgumentNullException"><paramref name="other" /> is <see langword="null" />.</exception>
+        </member>
         <member name="T:Sample.Text.Cache`1">
             <summary>
             A cache.
@@ -103,6 +139,28 @@
             <returns>The value.</returns>
             <exception cref="T:System.ArgumentNullException"><paramref name="key" /> is <see langword="null" />.</exception>
             <exception cref="T:System.ArgumentNullException"><paramref name="factory" /> is <see langword="null" />.</exception>
+        </member>
+        <member name="T:Sample.Text.Cache`1.Entry`1">
+            <summary>
+            An entry of the cache.
+            </summary>
+            <typeparam name="TValue">The type of the value.</typeparam>
+        </member>
+        <member name="M:Sample.Text.Cache`1.Entry`1.Set(`0,`1)">
+            <summary>
+            Sets the entry.
+            </summary>
+            <param name="key">The key.</param>
+            <param name="value">The value.</param>
+            <exception cref="T:System.ArgumentNullException"><paramref name="key" /> is <see langword="null" />.</exception>
+            <postcondition condition="Key == key">The key is set.</postcondition>
+        </member>
+        <member name="M:Sample.Text.Cache`1.Remove(Sample.Text.Cache{`0}.Entry{System.String})">
+            <summary>
+            Removes an entry.
+            </summary>
+            <param name="entry">The entry.</param>
+            <exception cref="T:System.ArgumentNullException"><paramref name="entry" /> is <see langword="null" />.</exception>
         </member>
         <member name="T:Sample.Text.IReader">
             <summary>

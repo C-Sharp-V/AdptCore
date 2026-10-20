@@ -27,6 +27,16 @@ internal sealed record DocumentedMethod
     public ImmutableArray<DocumentedException> Exceptions { get; init; } = [];
 
     /// <summary>
+    /// Gets the preconditions declared with <c>&lt;precondition&gt;</c> elements, in documentation order. The default is an empty collection.
+    /// </summary>
+    public ImmutableArray<Precondition> DeclaredPreconditions { get; init; } = [];
+
+    /// <summary>
+    /// Gets the postconditions declared with <c>&lt;postcondition&gt;</c> elements, in documentation order. The default is an empty collection.
+    /// </summary>
+    public ImmutableArray<Postcondition> DeclaredPostconditions { get; init; } = [];
+
+    /// <summary>
     /// Gets the inherited method signature, <see cref="FullMethodName.Empty"/> if the documentation is inherited from a method that is not named, or <see langword="null"/> if the documentation is explicit. The default is <see langword="null"/>.
     /// </summary>
     public FullMethodName? InheritDoc { get; init; }

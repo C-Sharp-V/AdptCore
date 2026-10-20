@@ -98,6 +98,58 @@ internal sealed class ContractDeserializationTests
     }
 
     [Test]
+    public void TestConditionWithoutSourceIsManual()
+    {
+        const string Condition = "text.Length > 0";
+        const string Description = "Hand made.";
+        const string PostCondition = "Result is not null";
+        const string Exception = $$"""{"Namespace":"System","TypeName":"{{nameof(ArgumentException)}}"}""";
+        const string Method = $$"""{"Signature":"{{SampleMembers.MethodSignature}}","Preconditions":[{"Condition":"{{Condition}}","Exception":{{Exception}},"Description":"{{Description}}"}],"Postconditions":[{"Condition":"{{PostCondition}}","Description":"{{Description}}"}]}""";
+        const string Json = $$"""{"Namespaces":[{"Namespace":"{{SampleMembers.Namespace}}","Types":[{"Signature":"{{SampleMembers.TypeFullName}}","Methods":[{{Method}}]}]}]}""";
+
+        MethodContract Expected = new(SampleMembers.MethodSignature,
+                                      InheritDoc: null,
+                                      [ContractBuilder.ManualPrecondition(Condition, nameof(ArgumentException), Description)],
+                                      [ContractBuilder.ManualPostcondition(PostCondition, Description)],
+                                      Exceptions: [],
+                                      NoThrow: false);
+
+        using TestConversion Conversion = TestConversion.FromContractText(Json, ConverterOptions.Empty, SampleMembers.FooType, SampleMembers.BarUnknownMethod);
+        bool IsSuccess = Conversion.Convert();
+        string OutputText = Conversion.ReadOutputText();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(SampleMembers.FooContract(Expected).Namespaces));
+        Assert.That(OutputText, Does.Contain($"\"{nameof(Precondition.Source)}\":\"{nameof(ConditionSource.Manual)}\""));
+    }
+
+    [Test]
+    public void TestSourceWrittenAsName()
+    {
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
+        bool IsSuccess = Conversion.Convert();
+        string OutputText = Conversion.ReadOutputText();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(OutputText, Does.Contain($"\"{nameof(Precondition.Source)}\":\"{nameof(ConditionSource.Inferred)}\""));
+    }
+
+    [Test]
+    public void TestUndefinedSourceInvalid()
+    {
+        Precondition Undefined = SampleMembers.NullPrecondition with { Source = (ConditionSource)7 };
+        AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method(SampleMembers.MethodSignature, Undefined));
+
+        using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, SampleMembers.BarMethod);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo(["The code contract is not valid."]));
+    }
+
+    [Test]
     public void TestJsonOptionsUsedForInputAndOutput()
     {
         JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };

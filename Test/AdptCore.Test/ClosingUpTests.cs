@@ -230,7 +230,97 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestNoDisplayWhenMergeFails()
+    public void TestNoDisplayWhenUnchanged()
+    {
+        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+
+        using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(SampleMembers.BarContract), SampleMembers.FooType, SampleMembers.BarMethod);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.Empty);
+    }
+
+    [Test]
+    public void TestNoDisplayWhenInheritDocUnchanged()
+    {
+        const string BaseCref = "M:Ns.IBase.Bar(System.String)";
+
+        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        MethodContract Inherited = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMethodName("Ns", "IBase", SampleMembers.MethodSignature));
+        string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(BaseCref));
+
+        using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(Inherited), SampleMembers.FooType, Method);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.Empty);
+    }
+
+    [Test]
+    public void TestDisplayWhenGeneratedConditionRemoved()
+    {
+        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+
+        using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(SampleMembers.BarContract), SampleMembers.FooType, SampleMembers.BarUnknownMethod);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"{SampleMembers.MethodFullName}."]));
+    }
+
+    [Test]
+    public void TestNoDisplayWhenManualConditionKept()
+    {
+        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        Precondition HandMade = ContractBuilder.ManualPrecondition("text.Length > 0", nameof(ArgumentException), "Hand made.");
+        AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method(SampleMembers.MethodSignature, HandMade));
+
+        using TestConversion Conversion = TestConversion.Create(Options, Contract, SampleMembers.FooType, SampleMembers.BarUnknownMethod);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.Empty);
+    }
+
+    [Test]
+    public void TestDisplayWhenExactCopyAdopted()
+    {
+        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        Precondition Copy = ContractBuilder.ManualPrecondition(SampleMembers.NullCondition, nameof(ArgumentNullException), SampleMembers.NullDescription);
+        AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method(SampleMembers.MethodSignature, Copy));
+
+        using TestConversion Conversion = TestConversion.Create(Options, Contract, SampleMembers.FooType, SampleMembers.BarMethod);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"{SampleMembers.MethodFullName}."]));
+    }
+
+    [Test]
+    public void TestNoDisplayOnSecondConversion()
+    {
+        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+
+        using TestConversion First = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
+        Assert.That(First.Convert(), Is.True);
+
+        using TestConversion Second = TestConversion.Create(Options, First.ReadOutput(), SampleMembers.FooType, SampleMembers.BarMethod);
+        bool IsSuccess = Second.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(First.Recorder.InformationList, Is.EqualTo([$"{SampleMembers.MethodFullName}."]));
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Second.Recorder.InformationList, Is.Empty);
+    }
+
+    [Test]
+    public void TestNoDisplayWhenNotAdded()
     {
         ConverterOptions Options = new() { DisplayAlteredMethods = true };
 

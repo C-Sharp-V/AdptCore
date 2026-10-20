@@ -14,6 +14,8 @@ internal sealed class DocumentedMethodTests
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Method.Parameters, Is.Empty);
         Assert.That(Method.Exceptions, Is.Empty);
+        Assert.That(Method.DeclaredPreconditions, Is.Empty);
+        Assert.That(Method.DeclaredPostconditions, Is.Empty);
         Assert.That(Method.InheritDoc, Is.Null);
         Assert.That(Method.Receiver, Is.Empty);
         Assert.That(Method.ExtensionMemberName, Is.Empty);

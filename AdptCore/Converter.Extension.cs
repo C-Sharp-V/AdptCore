@@ -85,12 +85,13 @@ public sealed partial class Converter
     private static bool IsExtensionCref(string cref, string prefix, string typeFullName)
         => typeFullName.Length > 0 && cref.StartsWith($"{prefix}{typeFullName}.{GroupingPrefix}", StringComparison.Ordinal);
 
+    // The caller has checked that the name begins with the type full name and a dot.
     private static bool TryParseMarkerName(string typeFullName, string name, out string groupingName)
     {
         int GroupingStart = typeFullName.Length + 1;
         groupingName = string.Empty;
 
-        if (!IsMemberOfType(typeFullName, name) || !TryReadGroupingName(name, GroupingStart, out string Grouping, out _))
+        if (!TryReadGroupingName(name, GroupingStart, out string Grouping, out _))
             return false;
 
         int MarkerStart = GroupingStart + Grouping.Length + 1;
@@ -126,7 +127,7 @@ public sealed partial class Converter
         string Signature = name[SignatureStart..];
 
         if (Signature.Length == 0 ||
-            !StringFormatHelper.TryParseMethodSignature(Signature, Arity, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters) Parts))
+            !StringFormatHelper.TryParseMethodSignature(Signature, Arity, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) Parts))
         {
             return false;
         }
@@ -135,9 +136,6 @@ public sealed partial class Converter
         parameterCount = Parts.Parameters.Count();
         return true;
     }
-
-    private static bool IsMemberOfType(string typeFullName, string name)
-        => typeFullName.Length > 0 && name.StartsWith($"{typeFullName}{NameSeparator}", StringComparison.Ordinal);
 
     // Reads "<G>$" followed by one or more ASCII letters or digits, and an optional arity: "`" followed by a number greater than zero with no leading zero.
     private static bool TryReadGroupingName(string text, int start, out string groupingName, out int arity)

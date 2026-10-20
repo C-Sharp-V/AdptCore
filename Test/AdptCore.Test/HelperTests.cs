@@ -103,6 +103,39 @@ internal sealed class HelperTests
     }
 
     [Test]
+    public void TestConditionTags()
+    {
+        const string Condition = """a < b && c > "d" """;
+        const string Description = "The <b>description</b>.";
+
+        XElement Precondition = XElement.Parse(DocumentationBuilder.PreconditionTag(DocumentationBuilder.ArgumentCref, Condition, Description));
+        XElement Postcondition = XElement.Parse(DocumentationBuilder.PostconditionTag(Condition, Description));
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Precondition.Name.LocalName, Is.EqualTo("precondition"));
+        Assert.That(Precondition.Attribute("exception")?.Value, Is.EqualTo(DocumentationBuilder.ArgumentCref));
+        Assert.That(Precondition.Attribute("condition")?.Value, Is.EqualTo(Condition));
+        Assert.That(Precondition.Value, Is.EqualTo("The description."));
+        Assert.That(Postcondition.Name.LocalName, Is.EqualTo("postcondition"));
+        Assert.That(Postcondition.Attribute("condition")?.Value, Is.EqualTo(Condition));
+        Assert.That(Postcondition.Value, Is.EqualTo("The description."));
+    }
+
+    [Test]
+    public void TestConditionBuilders()
+    {
+        const string Condition = "text is not null";
+        const string Description = "Description.";
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ContractBuilder.Precondition(Condition, nameof(ArgumentNullException), Description).Source, Is.EqualTo(ConditionSource.Inferred));
+        Assert.That(ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentNullException), Description).Source, Is.EqualTo(ConditionSource.Declared));
+        Assert.That(ContractBuilder.ManualPrecondition(Condition, nameof(ArgumentNullException), Description).Source, Is.EqualTo(ConditionSource.Manual));
+        Assert.That(ContractBuilder.DeclaredPostcondition(Condition, Description).Source, Is.EqualTo(ConditionSource.Declared));
+        Assert.That(ContractBuilder.ManualPostcondition(Condition, Description).Source, Is.EqualTo(ConditionSource.Manual));
+    }
+
+    [Test]
     public void TestContractRoundTrip()
     {
         AssemblyContract Contract = SampleMembers.FooContract(SampleMembers.BarContract);

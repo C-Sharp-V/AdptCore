@@ -16,7 +16,7 @@ internal sealed class MethodParsingTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Method '{SampleMembers.MethodFullName}' does not belong to the last documented type."]));
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Method '{SampleMembers.MethodFullName}' does not belong to a documented type."]));
     }
 
     [TestCase("Ns.Other.Bar")]
@@ -28,14 +28,13 @@ internal sealed class MethodParsingTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Method '{fullName}' does not belong to the last documented type."]));
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Method '{fullName}' does not belong to a documented type."]));
     }
 
     [TestCase("Ns.Foo.")]
     [TestCase("Ns.Foo.Bar()")]
     [TestCase("Ns.Foo.#ctor``1")]
     [TestCase("Ns.Foo.Bar(string)")]
-    [TestCase("Ns.Foo.System#IDisposable#Dispose")]
     [TestCase("Ns.Foo.Inner.Bar")]
     [TestCase("Ns.Foo.Bar(System.String@@)")]
     [TestCase("Ns.Foo.Bar(System.String@[])")]
@@ -45,6 +44,19 @@ internal sealed class MethodParsingTests
     [TestCase("Ns.Foo.Bar(System.String[1:5])")]
     [TestCase("Ns.Foo.Bar(=FUNC:System.Void(System.Int32))")]
     [TestCase("Ns.Foo.Bar(`0[])")]
+    [TestCase("Ns.Foo.#cctor(System.String)")]
+    [TestCase("Ns.Foo.#cctor``1")]
+    [TestCase("Ns.Foo.op_Implicit(System.String)")]
+    [TestCase("Ns.Foo.op_Explicit(System.String)~")]
+    [TestCase("Ns.Foo.op_Implicit(System.String)~System.Int32@")]
+    [TestCase("Ns.Foo.op_Implicit(System.String)~`0")]
+    [TestCase("Ns.Foo.Bar(System.String)~System.Int32")]
+    [TestCase("Ns.Foo.IDisposable#Dispose")]
+    [TestCase("Ns.Foo.System#IDisposable#")]
+    [TestCase("Ns.Foo.System#IDisposable#Dispose~System.Int32")]
+    [TestCase("Ns.Foo.System#IEquatable{System#String{}}#Equals(System.String)")]
+    [TestCase("Ns.Foo.System#IEquatable{`0}#Equals(`0)")]
+    [TestCase("Ns.Foo.Bar(Outer{System.Int32}.Inner)")]
     public void TestUnsupportedMethodSignature(string fullName)
         => AssertUnsupportedMethodSignature(fullName);
 
@@ -63,6 +75,19 @@ internal sealed class MethodParsingTests
     [TestCase("Bar(System.String,System.Int32@,System.Byte*)")]
     [TestCase("Bar(System.Collections.Generic.List{System.String[]})")]
     [TestCase("Bar``1(``0[],System.Collections.Generic.List{``0*}@)")]
+    [TestCase("#cctor")]
+    [TestCase("op_Implicit(Ns.Foo)~System.Decimal")]
+    [TestCase("op_Explicit(System.Decimal)~Ns.Foo")]
+    [TestCase("op_CheckedExplicit(Ns.Foo)~System.Int32")]
+    [TestCase("op_Implicit(Ns.Foo)~System.Collections.Generic.List{System.Int32[]}")]
+    [TestCase("System#IDisposable#Dispose")]
+    [TestCase("System#Collections#Generic#IComparer{System#Int32?}#Compare(System.Nullable{System.Int32},System.Nullable{System.Int32})")]
+    [TestCase("System#IEquatable{System#Collections#Generic#List{System#Int32}[,]}#Equals(System.Collections.Generic.List{System.Int32}[0:,0:])")]
+    [TestCase("Ns#IGen#G``1(``0)")]
+    [TestCase("Ns#IConv{System#String}#op_Implicit(System.String)")]
+    [TestCase("Bar(System.Collections.Generic.Dictionary{System.Int32,System.String}.KeyCollection)")]
+    [TestCase("Bar(Ns.Outer{System.Int32}.Inner{System.String}.Deepest)")]
+    [TestCase("Bar(Ns.NonGenericOuter.Nested)")]
     public void TestValidMethodSignature(string signature)
         => AssertValidMethodSignature(signature);
 
@@ -180,7 +205,7 @@ internal sealed class MethodParsingTests
     [Test]
     public void TestDocumentedMethodWithoutConversionKept()
     {
-        Precondition HandMade = ContractBuilder.Precondition("text.Length > 0", nameof(ArgumentException), "Hand made.");
+        Precondition HandMade = ContractBuilder.ManualPrecondition("text.Length > 0", nameof(ArgumentException), "Hand made.");
         AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method(SampleMembers.MethodSignature, HandMade));
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, SampleMembers.BarUnknownMethod);

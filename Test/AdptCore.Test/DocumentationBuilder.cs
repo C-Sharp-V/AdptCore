@@ -44,4 +44,17 @@ internal static class DocumentationBuilder
 
     public static string InheritDocTag(string cref)
         => $"""<inheritdoc cref="{cref}"/>""";
+
+    public static string PreconditionTag(string exceptionCref, string condition, string description)
+        => $"""<precondition exception="{exceptionCref}" condition="{EscapeAttribute(condition)}">{description}</precondition>""";
+
+    public static string PostconditionTag(string condition, string description)
+        => $"""<postcondition condition="{EscapeAttribute(condition)}">{description}</postcondition>""";
+
+    // Conditions are C# expressions, which can contain characters that XML escapes in attributes.
+    private static string EscapeAttribute(string value)
+        => value.Replace("&", "&amp;", StringComparison.Ordinal)
+                .Replace("<", "&lt;", StringComparison.Ordinal)
+                .Replace(">", "&gt;", StringComparison.Ordinal)
+                .Replace("\"", "&quot;", StringComparison.Ordinal);
 }

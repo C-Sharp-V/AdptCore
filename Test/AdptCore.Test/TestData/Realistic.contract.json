@@ -63,6 +63,46 @@
                             "Postconditions": [],
                             "Exceptions": [],
                             "NoThrow": true
+                        },
+                        {
+                            "Signature": "#ctor(System.String)",
+                            "InheritDoc": null,
+                            "Preconditions": [
+                                {
+                                    "Condition": "text is not null",
+                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                    "Description": "<paramref name=\"text\" /> is <see langword=\"null\" />."
+                                }
+                            ],
+                            "Postconditions": [],
+                            "Exceptions": [],
+                            "NoThrow": false
+                        },
+                        {
+                            "Signature": "SetClass(System.String)",
+                            "InheritDoc": null,
+                            "Preconditions": [
+                                {
+                                    "Condition": "class is not null",
+                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                    "Description": "Old text.",
+                                    "Source": "Inferred"
+                                }
+                            ],
+                            "Postconditions": [],
+                            "Exceptions": [],
+                            "NoThrow": false
+                        },
+                        {
+                            "Signature": "Insert(System.Int32,System.String)",
+                            "InheritDoc": null,
+                            "Preconditions": [],
+                            "Postconditions": [
+                                { "Condition": "Text.Length > 0", "Description": "", "Source": "Declared" },
+                                { "Condition": "Text is not null", "Description": "Hand made." }
+                            ],
+                            "Exceptions": [],
+                            "NoThrow": false
                         }
                     ]
                 },
@@ -92,6 +132,19 @@
                                     "Description": "<paramref name=\"count\" /> is negative or zero."
                                 }
                             ],
+                            "Postconditions": [],
+                            "Exceptions": [],
+                            "NoThrow": false
+                        }
+                    ]
+                },
+                {
+                    "Signature": "Sample.Text.Cache`1.Entry`1",
+                    "Methods": [
+                        {
+                            "Signature": "Old(`1)",
+                            "InheritDoc": null,
+                            "Preconditions": [],
                             "Postconditions": [],
                             "Exceptions": [],
                             "NoThrow": false

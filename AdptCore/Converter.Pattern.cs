@@ -29,7 +29,7 @@ public sealed partial class Converter
         }
 
         ConvertedPatternCount++;
-        precondition = new Precondition(ToCondition(Condition, parameters, receiver), exception.Type, exception.Description);
+        precondition = new Precondition(ToCondition(Condition, parameters, receiver), exception.Type, exception.Description, ConditionSource.Inferred);
         return true;
     }
 

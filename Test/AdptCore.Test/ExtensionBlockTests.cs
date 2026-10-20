@@ -410,9 +410,11 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestUnconvertedSkeletonKeepsContract()
+    public void TestUnconvertedSkeletonRemovesGeneratedConditions()
     {
-        AssemblyContract Contract = EContract(RepeatContract);
+        Precondition HandMade = ContractBuilder.ManualPrecondition("count < 100", nameof(ArgumentOutOfRangeException), "Hand made.");
+        AssemblyContract Contract = EContract(ContractBuilder.Method(RepeatSignature, ReceiverNullPrecondition, CountPrecondition, HandMade));
+        AssemblyContract Expected = EContract(ContractBuilder.Method(RepeatSignature, HandMade));
         string Skeleton = SkeletonMember(RepeatSkeletonName, Param(CountName));
 
         using TestConversion Conversion = TestConversion.Create(Contract, EType, RepeatImplementation, ReceiverMarker, Skeleton);
@@ -420,7 +422,80 @@ internal sealed class ExtensionBlockTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
-        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Contract.Namespaces));
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public void TestSkeletonDeclaredConditions()
+    {
+        const string ReceiverCondition = "s.Length > 0";
+        const string ReceiverDescription = "The receiver is not empty.";
+        const string ResultCondition = "Result.Length == s.Length * count";
+        const string ResultDescription = "The result repeats the receiver.";
+
+        string Skeleton = SkeletonMember(RepeatSkeletonName,
+                                         Param(CountName),
+                                         ExceptionTag(ArgumentOutOfRangeCref, CountDescription),
+                                         PreconditionTag(ArgumentCref, ReceiverCondition, ReceiverDescription),
+                                         PostconditionTag(ResultCondition, ResultDescription));
+        MethodContract Repeat = new(RepeatSignature,
+                                    InheritDoc: null,
+                                    [CountPrecondition, ContractBuilder.DeclaredPrecondition(ReceiverCondition, nameof(ArgumentException), ReceiverDescription)],
+                                    [ContractBuilder.DeclaredPostcondition(ResultCondition, ResultDescription)],
+                                    Exceptions: [],
+                                    NoThrow: false);
+        AssemblyContract Expected = EContract(Repeat);
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public void TestSkeletonWithInvalidPrecondition()
+    {
+        string Skeleton = SkeletonMember(RepeatSkeletonName, Param(CountName), PreconditionTag(InvalidOperationCref, "count > 0", "Invalid."));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <precondition> exception '{InvalidOperationCref}' in '{RepeatSkeletonName}'."]));
+    }
+
+    [Test]
+    public void TestMarkerAfterNestedType()
+    {
+        const string NestedFullName = $"{TypeFullName}.N";
+
+        string NestedMethod = MethodMember($"{NestedFullName}.{SampleMembers.MethodSignature}",
+                                           Param(SampleMembers.ParamName),
+                                           ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
+        string After = MethodMember($"{TypeFullName}.{SampleMembers.MethodSignature}",
+                                    Param(SampleMembers.ParamName),
+                                    ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
+        NamespaceContract NestedNamespace = ContractBuilder.Namespace(TypeFullName, ContractBuilder.Type(NestedFullName, SampleMembers.BarContract));
+        NamespaceContract ENamespace = ContractBuilder.Namespace(Namespace, ContractBuilder.Type(TypeFullName, SampleMembers.BarContract, RepeatContract));
+
+        // The implementation method waits for its skeleton member, which comes after the nested type.
+        AssemblyContract Expected = ContractBuilder.Assembly(NestedNamespace, ENamespace);
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(),
+                                                                EType,
+                                                                RepeatImplementation,
+                                                                TypeMember(NestedFullName),
+                                                                NestedMethod,
+                                                                After,
+                                                                ReceiverMarker,
+                                                                RepeatSkeleton);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
     }
 
     [Test]
@@ -489,7 +564,7 @@ internal sealed class ExtensionBlockTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param> or <exception> elements in '{AccessorFullName}'."]));
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition> or <postcondition> elements in '{AccessorFullName}'."]));
     }
 
     [TestCase($"{TypeFullName}.{Grouping}")]

@@ -44,6 +44,11 @@ internal sealed class ConversionState
     public TypeAndMethodDictionary UndocumentedMethodTable { get; } = [];
 
     /// <summary>
+    /// Gets the documented type table.
+    /// </summary>
+    public DocumentedTypeDictionary DocumentedTypeTable { get; } = [];
+
+    /// <summary>
     /// Gets the current namespace name.
     /// </summary>
     public string CurrentNamespace { get; private set; } = string.Empty;
@@ -64,12 +69,12 @@ internal sealed class ConversionState
     public string CurrentTypeFullName { get; private set; } = string.Empty;
 
     /// <summary>
-    /// Gets the grouping type name of the last marker type read since the current type was set.
+    /// Gets the grouping type name of the last marker type read since the last type was documented.
     /// </summary>
     public string CurrentGroupingName { get; private set; } = string.Empty;
 
     /// <summary>
-    /// Gets the receiver name of the last marker type read since the current type was set, or the empty string if it has none.
+    /// Gets the receiver name of the last marker type read since the last type was documented, or the empty string if it has none.
     /// </summary>
     public string CurrentReceiverName { get; private set; } = string.Empty;
 
@@ -80,24 +85,57 @@ internal sealed class ConversionState
     #endregion
 
     /// <summary>
-    /// Makes a documented type the current type, and removes it from the undocumented type table.
-    /// The current grouping type name and receiver name are reset.
+    /// Adds a documented type to the documented type table, or replaces its values, and removes it from the undocumented type table.
+    /// The current grouping type name and receiver name are reset. The current type is not changed.
     /// </summary>
     /// <param name="namespaceName">The namespace name.</param>
     /// <param name="typeName">The type name.</param>
-    /// <param name="typeParameterCount">The number of type parameters of the type.</param>
+    /// <param name="typeParameterCount">The total number of type parameters of the type and of the types that contain it.</param>
     /// <param name="typeFullName">The type full name.</param>
-    public void SetCurrentType(string namespaceName, string typeName, int typeParameterCount, string typeFullName)
+    public void AddDocumentedType(string namespaceName, string typeName, int typeParameterCount, string typeFullName)
     {
-        CurrentNamespace = namespaceName;
-        CurrentTypeName = typeName;
-        TypeParameterCount = typeParameterCount;
-        CurrentTypeFullName = typeFullName;
+        DocumentedTypeTable[typeFullName] = new DocumentedType { Namespace = namespaceName, TypeName = typeName, TypeParameterCount = typeParameterCount };
         CurrentGroupingName = string.Empty;
         CurrentReceiverName = string.Empty;
 
         if (UndocumentedTypeTable.TryGetValue(namespaceName, out List<string>? TypeNameList))
             _ = TypeNameList.Remove(typeName);
+    }
+
+    /// <summary>
+    /// Makes the declaring type of a member the current type. The declaring type is the documented type with the longest full name that, followed by a dot, begins the member full name.
+    /// </summary>
+    /// <param name="memberFullName">The member full name.</param>
+    /// <returns><see langword="true"/> if the declaring type is found; otherwise, <see langword="false"/>, and the current type is not changed.</returns>
+    public bool TrySetCurrentType(string memberFullName)
+    {
+        if (!TryFindDeclaringType(memberFullName, out string TypeFullName))
+            return false;
+
+        DocumentedType Type = DocumentedTypeTable[TypeFullName];
+
+        CurrentNamespace = Type.Namespace;
+        CurrentTypeName = Type.TypeName;
+        TypeParameterCount = Type.TypeParameterCount;
+        CurrentTypeFullName = TypeFullName;
+        return true;
+    }
+
+    /// <summary>
+    /// Finds the declaring type of a member: the documented type with the longest full name that, followed by a dot, begins the member full name.
+    /// </summary>
+    /// <param name="memberFullName">The member full name.</param>
+    /// <param name="typeFullName">The full name of the declaring type upon return, or the empty string if it is not found.</param>
+    /// <returns><see langword="true"/> if the declaring type is found; otherwise, <see langword="false"/>.</returns>
+    public bool TryFindDeclaringType(string memberFullName, out string typeFullName)
+    {
+        // The other keys that match are the full names of the types that contain the declaring type.
+        typeFullName = DocumentedTypeTable.Keys.Where(p => memberFullName.Length > p.Length &&
+                                                           memberFullName[p.Length] == '.' &&
+                                                           memberFullName.StartsWith(p, StringComparison.Ordinal))
+                                               .MaxBy(p => p.Length) ?? string.Empty;
+
+        return typeFullName.Length > 0;
     }
 
     /// <summary>
@@ -207,9 +245,9 @@ internal sealed class ConversionState
 
         foreach (TypeContract Type in namespaceContract.Types)
         {
-            if (StringFormatHelper.TryParseDeclaringTypeSignature(Type.Signature, out (string NamespaceQualifiedName, string Identifier, int GenericParameterCount) Parts))
+            if (StringFormatHelper.TryParseDeclaringTypeSignature(Type.Signature, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts))
             {
-                string TypeName = StringFormatHelper.ToTypeName(Parts.Identifier, Parts.GenericParameterCount);
+                string TypeName = StringFormatHelper.ToTypeName(Parts.Segments);
                 TypeNameList.Add(TypeName);
                 MethodTable[TypeName] = [.. Type.Methods.Select(p => new FullMethodName(NamespaceName, TypeName, p.Signature))];
             }

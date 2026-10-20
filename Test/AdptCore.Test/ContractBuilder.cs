@@ -28,8 +28,21 @@ internal static class ContractBuilder
     public static MethodContract InheritedMethod(string signature, FullMethodName inheritDoc)
         => new(signature, inheritDoc, Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: false);
 
+    // The precondition the library infers from an <exception> element.
     public static Precondition Precondition(string condition, string exceptionTypeName, string description)
-        => new(condition, new FullTypeName(SystemNamespace, exceptionTypeName), description);
+        => new(condition, new FullTypeName(SystemNamespace, exceptionTypeName), description, ConditionSource.Inferred);
+
+    public static Precondition DeclaredPrecondition(string condition, string exceptionTypeName, string description)
+        => new(condition, new FullTypeName(SystemNamespace, exceptionTypeName), description, ConditionSource.Declared);
+
+    public static Precondition ManualPrecondition(string condition, string exceptionTypeName, string description)
+        => new(condition, new FullTypeName(SystemNamespace, exceptionTypeName), description, ConditionSource.Manual);
+
+    public static Postcondition DeclaredPostcondition(string condition, string description)
+        => new(condition, description, ConditionSource.Declared);
+
+    public static Postcondition ManualPostcondition(string condition, string description)
+        => new(condition, description, ConditionSource.Manual);
 
     public static MemoryStream ToStream(AssemblyContract contract, JsonSerializerOptions? options = null)
     {

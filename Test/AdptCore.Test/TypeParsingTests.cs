@@ -17,6 +17,11 @@ internal sealed class TypeParsingTests
     [TestCase("Ns.Foo`01")]
     [TestCase("Ns.Foo{System.String}")]
     [TestCase("Ns.@Foo")]
+    [TestCase("Foo`1.Inner")]
+    [TestCase("Ns.Outer`1..Inner")]
+    [TestCase("Ns.Outer`1.Inner`")]
+    [TestCase("Ns.Outer`1.Inner.")]
+    [TestCase("Ns.Outer{System.String}.Inner")]
     public void TestInvalidTypeSignature(string fullName)
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), TypeMember(fullName));
@@ -97,6 +102,9 @@ internal sealed class TypeParsingTests
 
     [TestCase("Ns.Foo`1", "Bar(`1)")]
     [TestCase("Ns.Foo", "Bar(`0)")]
+    [TestCase("Ns.Outer`1.Inner`1", "Bar(`2)")]
+    [TestCase("Ns.Outer`1.Inner", "Bar(`1)")]
+    [TestCase("Ns.Outer.Inner`1", "Bar(`1)")]
     public void TestTypeParameterOutOfRange(string typeFullName, string methodSignature)
     {
         string Method = MethodMember($"{typeFullName}.{methodSignature}", Param("item"));
@@ -106,6 +114,131 @@ internal sealed class TypeParsingTests
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Conversion.Convert(), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported method signature in '{typeFullName}.{methodSignature}'."]));
+    }
+
+    [TestCase("Ns.Outer`1.Inner`1", "Ns", "Bar(`0,`1)")]
+    [TestCase("Ns.Outer`1.Inner", "Ns", "Bar(`0)")]
+    [TestCase("Ns.Outer`1.Inner`1.Deepest", "Ns", "Bar``1(`0,`1,``0)")]
+    [TestCase("Ns.Outer.Inner`1", "Ns.Outer", "Bar(`0)")]
+    [TestCase("Ns.Outer.Generic`1.Plain", "Ns.Outer", "Bar(`0)")]
+    public void TestNestedType(string typeFullName, string namespaceName, string methodSignature)
+    {
+        string Method = NullMethodMember($"{typeFullName}.{methodSignature}");
+        AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(namespaceName, ContractBuilder.Type(typeFullName, NullMethod(methodSignature))));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), TypeMember(typeFullName), Method);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public void TestMethodAfterNestedType()
+    {
+        const string OuterFullName = "Ns.Outer`1";
+        const string InnerFullName = "Ns.Outer`1.Inner`1";
+
+        TypeContract Outer = ContractBuilder.Type(OuterFullName, NullMethod("A(`0)"), NullMethod("C"));
+        TypeContract Inner = ContractBuilder.Type(InnerFullName, NullMethod("B(`0,`1)"));
+        AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, Outer, Inner));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(),
+                                                                TypeMember(OuterFullName),
+                                                                NullMethodMember($"{OuterFullName}.A(`0)"),
+                                                                TypeMember(InnerFullName),
+                                                                NullMethodMember($"{InnerFullName}.B(`0,`1)"),
+                                                                NullMethodMember($"{OuterFullName}.C"));
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public void TestMethodAfterNonGenericNestedType()
+    {
+        const string OuterFullName = "Ns.Outer";
+        const string InnerFullName = "Ns.Outer.Inner";
+
+        NamespaceContract OuterNamespace = ContractBuilder.Namespace(SampleMembers.Namespace, ContractBuilder.Type(OuterFullName, NullMethod("A"), NullMethod("C")));
+        NamespaceContract InnerNamespace = ContractBuilder.Namespace(OuterFullName, ContractBuilder.Type(InnerFullName, NullMethod("B")));
+        AssemblyContract Expected = ContractBuilder.Assembly(OuterNamespace, InnerNamespace);
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(),
+                                                                TypeMember(OuterFullName),
+                                                                NullMethodMember($"{OuterFullName}.A"),
+                                                                TypeMember(InnerFullName),
+                                                                NullMethodMember($"{InnerFullName}.B"),
+                                                                NullMethodMember($"{OuterFullName}.C"));
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public void TestMethodOfEarlierType()
+    {
+        const string OtherFullName = "Ns.Other";
+
+        TypeContract Foo = ContractBuilder.Type(SampleMembers.TypeFullName, SampleMembers.BarContract);
+        AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, Foo));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, TypeMember(OtherFullName), SampleMembers.BarMethod);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public void TestTypeDocumentedTwice()
+    {
+        AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod, SampleMembers.FooType);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public void TestMethodOfUndocumentedNestedType()
+    {
+        const string OuterFullName = "Ns.Outer`1";
+        const string MethodFullName = $"{OuterFullName}.Inner.B(`0)";
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), TypeMember(OuterFullName), NullMethodMember(MethodFullName));
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported method signature in '{MethodFullName}'."]));
+    }
+
+    [Test]
+    public void TestNestedTypeClosingUp()
+    {
+        const string InnerFullName = "Ns.Outer`1.Inner`1";
+        const string GoneFullName = "Ns.Outer`1.Gone";
+
+        TypeContract Inner = ContractBuilder.Type(InnerFullName, NullMethod("B(`1)"), ContractBuilder.Method("Old(`0)"));
+        TypeContract Gone = ContractBuilder.Type(GoneFullName, ContractBuilder.Method("Run"));
+        AssemblyContract Contract = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, Inner, Gone));
+        AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, ContractBuilder.Type(InnerFullName, NullMethod("B(`1)"))));
+
+        using TestConversion Conversion = TestConversion.Create(Contract, TypeMember(InnerFullName), NullMethodMember($"{InnerFullName}.B(`1)"));
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
     }
 
     [Test]
@@ -129,4 +262,10 @@ internal sealed class TypeParsingTests
         Assert.That(IsSuccess, Is.True);
         Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
     }
+
+    private static string NullMethodMember(string fullName)
+        => MethodMember(fullName, Param(SampleMembers.ParamName), ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
+
+    private static MethodContract NullMethod(string signature)
+        => ContractBuilder.Method(signature, SampleMembers.NullPrecondition);
 }
