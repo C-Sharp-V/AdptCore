@@ -181,6 +181,39 @@ internal sealed class TypeParsingTests
     }
 
     [Test]
+    public void TestMethodAfterDeeplyNestedType()
+    {
+        const string OuterFullName = "Ns.Outer`1";
+        const string MiddleFullName = "Ns.Outer`1.Middle`1";
+        const string InnerFullName = "Ns.Outer`1.Middle`1.Inner`1";
+        const string SiblingFullName = "Ns.Outer`1.Middle`1.Sibling";
+
+        TypeContract Outer = ContractBuilder.Type(OuterFullName, NullMethod("A(`0)"), NullMethod("G"));
+        TypeContract Middle = ContractBuilder.Type(MiddleFullName, NullMethod("B(`0,`1)"), NullMethod("D(`1)"), NullMethod("F"));
+        TypeContract Inner = ContractBuilder.Type(InnerFullName, NullMethod("C(`0,`1,`2)"));
+        TypeContract Sibling = ContractBuilder.Type(SiblingFullName, NullMethod("E(`1)"));
+        AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, Outer, Middle, Inner, Sibling));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(),
+                                                                TypeMember(OuterFullName),
+                                                                NullMethodMember($"{OuterFullName}.A(`0)"),
+                                                                TypeMember(MiddleFullName),
+                                                                NullMethodMember($"{MiddleFullName}.B(`0,`1)"),
+                                                                TypeMember(InnerFullName),
+                                                                NullMethodMember($"{InnerFullName}.C(`0,`1,`2)"),
+                                                                NullMethodMember($"{MiddleFullName}.D(`1)"),
+                                                                TypeMember(SiblingFullName),
+                                                                NullMethodMember($"{SiblingFullName}.E(`1)"),
+                                                                NullMethodMember($"{MiddleFullName}.F"),
+                                                                NullMethodMember($"{OuterFullName}.G"));
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
     public void TestMethodOfEarlierType()
     {
         const string OtherFullName = "Ns.Other";
