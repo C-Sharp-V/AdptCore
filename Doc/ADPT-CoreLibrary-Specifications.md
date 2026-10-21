@@ -29,7 +29,7 @@ All classes are grouped in the `CSharpV.Adpt.Core` namespace.
 
 ### Versioning
 
-This is the specification of version 2.2 of the core library. It references:
+This is the specification of version 2.3 of the core library. It references:
 + Version 2.0 of the [data model][data-model-spec].
 + Version 2.0 of the [data model extensions][data-model-extensions-spec].
 
@@ -51,6 +51,8 @@ Version 2.1 accepts two constructs that previous versions report as errors (see 
 + It skips the methods that inherit the documentation of a member that is not a method, such as a property.
 
 Version 2.2 skips the methods whose signature is not supported, with a warning, instead of reporting an error (see the [Method Parsing](#method-parsing) section). The other methods of the documentation file are converted. It requires no new version of the data model or of the data model extensions. A documentation file or a code contract that is accepted by version 2.1 is still accepted, and converted with the same result.
+
+Version 2.3 normalizes the explicit implementation names written in the documentation files of the .NET reference packs to the form the C# compiler writes (see the [Method Parsing](#method-parsing) section). It requires no new version of the data model or of the data model extensions: the normalized names follow the format they already accept. A documentation file or a code contract that is accepted by version 2.2 is still accepted. The methods whose name uses one of these forms, which version 2.2 skips, are now converted, and an `<inheritdoc>` element whose `cref` attribute uses one of them, which version 2.2 reports as an error, is now accepted. Other methods are converted with the same result.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -305,6 +307,7 @@ If the first character is `M` the member is a method.
 + The namespace name, type name and type parameter count associated with the declaring type in the documented type table become the current namespace name, the current type name and the type parameter count. The declaring type becomes the current type full name.
 + The method signature is then the substring of the content after the current type full name with the dot discarded.
 + If the method signature begins with `<G>$`, the member is a skeleton member, processed as specified in the [Extension Blocks](#extension-blocks) section, and the rest of this section does not apply.
++ The method signature is normalized, as specified in the [Explicit Implementation Names](#explicit-implementation-names) section. In the rest of this document, the method signature is the normalized one.
 + The method signature must follow the format specified in [the data model specification][data-model-spec], *Method Signature* section. When checking the method signature with `TryParseMethodSignature` the count of generic type parameters for the enclosing type is the type parameter count. A method signature that is empty, or that does not meet this format, is not supported: the method is skipped, as specified below.
 
 Note that the declaring type is searched in the documented type table, rather than compared with the last type read, because the C# compiler writes members in the order of the source code: a nested type and its members are written between the members of the type that contains it. For example, the following members are written in this order, and `C` is a method of ``Outer`1``:
@@ -328,7 +331,7 @@ The method signature format of the data model follows the format of the document
 + Conversion operators, whose return type follows a tilde (`op_Implicit(Ns.Money)~System.Decimal`).
 + Explicit implementations of interface methods (`System#IDisposable#Dispose`, ```System#IEquatable{System#Collections#Generic#List{T}[,]}#Equals(System.Collections.Generic.List{`0}[0:,0:])```).
 
-The method signature is therefore taken as is from the `name` attribute, without conversion. As a consequence:
+The method signature is therefore taken as is from the `name` attribute, without conversion other than the normalization of explicit implementation names. As a consequence:
 + A method with such parameters, or with such a name, is processed like any other method.
 + The documentation file does not tell the `ref`, `ref readonly`, `out` and `in` modifiers apart, and neither does the library.
 + A method signature that the data model extensions reject is not supported. This includes parameters whose type is or contains a function pointer, parameter types nested deeper than the limit of the data model extensions, and arrays whose rank exceeds that of .NET.
@@ -341,7 +344,7 @@ A method whose signature is not supported is skipped:
 
 A documentation file is written by a compiler or a tool, not by hand, and may contain names that the library cannot represent, without the file being invalid. For example:
 + The C# compiler of the .NET 10 SDK writes a method with a function pointer parameter with empty parentheses, dropping the parameter: `M:Ns.E.Initialize()` for `Initialize(delegate* unmanaged<int*, void> callback)`. Since the data model writes a method without parameters without parentheses, this signature is not supported.
-+ The documentation files of the .NET reference packs contain names that the C# compiler does not write, such as the name of a method type parameter instead of its position (```Vector128.As``2(System.Runtime.Intrinsics.Vector128{T})```, ``ArraySegment`1.op_Implicit(T[])~System.ArraySegment{`0}``), or a function pointer in C# syntax (`Initialize(delegate* unmanaged{...})`). The true signature cannot be reliably recovered from such names.
++ The documentation files of the .NET reference packs contain names that the C# compiler does not write, such as the name of a method type parameter instead of its position (```Vector128.As``2(System.Runtime.Intrinsics.Vector128{T})```, ``ArraySegment`1.op_Implicit(T[])~System.ArraySegment{`0}``), or a function pointer in C# syntax (`Initialize(delegate* unmanaged{...})`). The true signature cannot be reliably recovered from such names. The explicit implementation names of these files are an exception: they are normalized to the form of the compiler, as specified in the [Explicit Implementation Names](#explicit-implementation-names) section.
 
 Since the code contract is checked for validity with the same rules, it cannot contain a method contract for a method whose signature is not supported, and leaving the undocumented method table unchanged has no effect.
 
@@ -398,7 +401,7 @@ Validity of `<inheritdoc>`:
 + There can be at most one `<inheritdoc>` element. More than one is an error.
 + There must be no `<param>`, `<exception>`, `<precondition>` or `<postcondition>` elements. Mixing inherited and explicit documentation is not supported.
 + This element can have no `cref` attribute. It is then called an empty `<inheritdoc/>` element: the documentation is inherited, but the method it is inherited from is not named.
-+ If this element has a `cref` attribute, its value must begin with `M:` followed by a valid full method signature as defined by [the data model extensions specification][data-model-extensions-spec]. This is checked using the `TryParseFullMethodSignature` method of the data model extensions. This method returns a `FullMethodName` object when successful. In particular, an empty `cref` attribute (`cref=""`) is invalid. As for the method signature in the `name` attribute, parameters of the inherited method can be arrays, pointers, or passed by reference.
++ If this element has a `cref` attribute, its value must begin with `M:` followed by a valid full method signature as defined by [the data model extensions specification][data-model-extensions-spec]. The part that follows `M:` is first normalized, as specified in the [Explicit Implementation Names](#explicit-implementation-names) section, then checked using the `TryParseFullMethodSignature` method of the data model extensions. This method returns a `FullMethodName` object when successful. In particular, an empty `cref` attribute (`cref=""`) is invalid. As for the method signature in the `name` attribute, parameters of the inherited method can be arrays, pointers, or passed by reference.
 + As an exception to the previous rule, a `cref` attribute that begins with `M:` or `P:` followed by the current type full name and `.<G>$` names a member of an extension block. Its validity is checked as specified in the [Extension Blocks](#extension-blocks) section.
 + As another exception, a `cref` attribute that begins with `P:`, `T:`, `F:` or `E:`, and does not name a member of an extension block, names a member that is not a method: a property, a type, a field or an event. The rest of the `cref` attribute is not checked.
 
@@ -410,7 +413,7 @@ If the `<inheritdoc>` is valid, the inherited method signature is:
 + For an empty `<inheritdoc/>` element, `FullMethodName.Empty`, as specified in [the data model specification][data-model-spec]. The library does not try to find the method the documentation is inherited from, typically in the base class or in an implemented interface: the documentation file does not contain the information needed to do so. This is left to the code that uses the code contract.
 + For a `cref` attribute that names a member of an extension block, there is no inherited method signature. The method is an implementation method or an extension property accessor, processed as specified in the [Extension Blocks](#extension-blocks) section.
 + For a `cref` attribute that names a member that is not a method, there is no inherited method signature. The method is skipped, as specified below.
-+ Otherwise, the `FullMethodName` object obtained from parsing the part that follows `M:` in the `cref` attribute.
++ Otherwise, the `FullMethodName` object obtained from parsing the normalized part that follows `M:` in the `cref` attribute.
 
 A method that inherits the documentation of a member that is not a method cannot be represented in the code contract: a `FullMethodName` object only names methods, and `FullMethodName.Empty` tells the code that uses the code contract to look for the inherited method in a base type or an implemented interface, which would be wrong. A typical case is a method that inherits the documentation of a property:
 
@@ -423,6 +426,35 @@ public string GetText() => string.Empty;
 ```
 
 Such a method is skipped: the [Valid Method Parsing](#valid-method-parsing) section does not apply, except for the undocumented method table. The `MethodCount` field is not incremented and nothing is added to the code contract, but the method is removed from the undocumented method table if it exists in it. As a consequence, a method contract for this method in the code contract input stream is kept unchanged. Unlike an extension property accessor, whose method contract is removed (see the [Extension Blocks](#extension-blocks) section), the method is a real method that may have a hand-written contract, and the documentation file gives no reason to remove it.
+
+### Explicit Implementation Names
+
+The documentation files of the .NET reference packs write the type arguments of an implemented generic interface, in the name of an explicit implementation, in two forms that the C# compiler of the .NET 10 SDK does not write:
+
+| Form | Reference pack | C# compiler |
+| ---- | -------------- | ----------- |
+| At sign (`@`) separating type arguments | ``System#Collections#Generic#ICollection{System#Collections#Generic#KeyValuePair{TKey@TValue}}#Add(System.Collections.Generic.KeyValuePair{`0,`1})`` | ``System#Collections#Generic#ICollection{System#Collections#Generic#KeyValuePair{TKey,TValue}}#Add(System.Collections.Generic.KeyValuePair{`0,`1})`` |
+| Angle brackets around type arguments | `System#Collections#Generic#IEnumerable<System#String>#GetEnumerator` | `System#Collections#Generic#IEnumerable{System#String}#GetEnumerator` |
+
+[Annex D of the C# language definition][csharp-definition-annex-d] describes neither form: it only says that the periods of a name are replaced by `#`. The library normalizes both to the form of the compiler, which the data model accepts.
+
+A string is normalized as follows. The examined part is the substring before the first `(`, or the whole string if it contains no `(`. If the examined part contains a `#`, then in the examined part:
++ Each `@` is replaced with `,`.
++ Each `<` is replaced with `{`, and each `>` with `}`.
+
+Otherwise, and in the rest of the string, nothing is replaced. In particular, the parameters, the return type of a conversion operator, and the `@` suffix of a parameter passed by reference are never changed. Both forms can appear in the same string, and in nested type arguments: each character is replaced on its own.
+
+The strings that are normalized are:
++ The method signature in the `name` attribute of a method member, as specified in the [Method Parsing](#method-parsing) section.
++ The part that follows `M:` in the `cref` attribute of an `<inheritdoc>` element, when it does not name a member of an extension block.
+
+Names generated by the compiler that contain angle brackets are recognized before normalization, and are never normalized: skeleton members (`<G>$`), and `cref` attributes that name a member of an extension block (see the [Extension Blocks](#extension-blocks) section). Other names generated by the compiler, such as `<Clone>$` for the copy method of a record, contain no `#` and are left unchanged.
+
+The normalized string is then checked as specified in the [Method Parsing](#method-parsing) section. A method signature that is still not supported after normalization is skipped, and the warning message names the method full name as read from the `name` attribute, before normalization. A `cref` attribute that is still invalid after normalization is an error.
+
+Since the method signature written in the code contract, and used to search the code contract and the undocumented method table, is the normalized one, a documentation file that uses one of these forms produces the same code contract as the same file in the form of the compiler.
+
+Note that the normalization does not handle C# keywords. A form such as `IEnumerable<string>` is normalized to `IEnumerable{string}`, where `string` is read as the name of a type parameter, since the data model does not check those names. For example, in an explicit implementation name, `System#Numerics#IBinaryInteger<nint>` becomes `System#Numerics#IBinaryInteger{nint}`, and `nint` is kept as is. The reference packs are not known to use C# keywords in these names.
 
 ### Valid Method Parsing
 

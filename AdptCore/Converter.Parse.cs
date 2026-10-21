@@ -140,14 +140,16 @@ public sealed partial class Converter
 
     private bool ParseMethod(ConversionState state, string methodFullName, XElement member)
     {
-        if (!TryGetMethodSignature(state, methodFullName, out string Signature))
+        if (!TryGetMethodSignature(state, methodFullName, out string WrittenSignature))
         {
-            Debug.Assert(Signature.Length == 0, "In case of error, the signature is empty.");
+            Debug.Assert(WrittenSignature.Length == 0, "In case of error, the signature is empty.");
             return false;
         }
 
-        if (Signature.StartsWith(GroupingPrefix, StringComparison.Ordinal))
+        if (WrittenSignature.StartsWith(GroupingPrefix, StringComparison.Ordinal))
             return ParseSkeleton(state, methodFullName, member);
+
+        string Signature = NormalizeExplicitImplementationName(WrittenSignature);
 
         // A documentation file may contain names that no data model can represent without being invalid: the other methods are still converted.
         if (!TryParseSignature(Signature, state.TypeParameterCount, out int ParameterCount))
@@ -185,6 +187,25 @@ public sealed partial class Converter
 
         signature = methodFullName[(state.CurrentTypeFullName.Length + 1)..];
         return true;
+    }
+
+    // The reference packs separate the type arguments of an implemented interface with '@', or put them in angle brackets, where the compiler writes ',' and curly brackets.
+    // The parameters are left out, since '@' follows a parameter passed by reference, and so are names without '#', since they are not explicit implementations.
+    private static string NormalizeExplicitImplementationName(string signature)
+    {
+        int NameLength = signature.IndexOf('(', StringComparison.Ordinal);
+
+        // Stryker disable once Equality : a signature that starts with '(' is rejected whether or not it is normalized.
+        if (NameLength < 0)
+            NameLength = signature.Length;
+
+        string Name = signature[..NameLength];
+
+        if (!Name.Contains('#', StringComparison.Ordinal))
+            return signature;
+
+        string NormalizedName = Name.Replace('@', ',').Replace('<', '{').Replace('>', '}');
+        return $"{NormalizedName}{signature[NameLength..]}";
     }
 
     private static bool TryParseSignature(string signature, int typeParameterCount, out int parameterCount)
@@ -389,8 +410,11 @@ public sealed partial class Converter
             return true;
         }
 
-        if (!Cref.StartsWith(MethodPrefix, StringComparison.Ordinal) || !StringFormatHelper.TryParseFullMethodSignature(Cref[MethodPrefix.Length..], out FullMethodName InheritedMethod))
+        if (!Cref.StartsWith(MethodPrefix, StringComparison.Ordinal) ||
+            !StringFormatHelper.TryParseFullMethodSignature(NormalizeExplicitImplementationName(Cref[MethodPrefix.Length..]), out FullMethodName InheritedMethod))
+        {
             return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{methodFullName}'.");
+        }
 
         inherited = new DocumentedMethod { InheritDoc = InheritedMethod };
         return true;
