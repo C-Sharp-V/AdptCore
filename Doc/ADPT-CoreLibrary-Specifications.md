@@ -871,25 +871,9 @@ The value is formatted using the current culture.
 
 If developers have room to make some design choices, they can use this section as a guideline. Features described below are not required to be available in the current version of the ADPT library.
 
-### Anonymous Parameter Names
-
-Sometimes the same condition is duplicated for different parameters. For example `<paramref name="|P1|"/> is null.`, `<paramref name="|P2|"/> is null.` and so on. Instead of duplicating the condition for each parameter, we could use a single condition with anonymous parameter names. In this case, our example could become `<paramref name="|P#|"/> is null.` instead, with `#` a placeholder for any parameter number.
-
-### Associating Multiple Patterns And Multiple Conditions
-
-Sometimes different patterns can be associated with the same condition. And sometimes the condition is a logical AND of several independent conditions. Instead of duplicating the condition for each pattern, and to make conditions simpler, we could associate a list of patterns to a list of conditions.
-
-### External Pattern List
-
-To let the list of patterns and conditions evolve without having to recompile the library, we could store them in an external file. This file would be read once by the factory (from a stream) and its content reused by each instance of the converter.
-
 ### Inheriting From Extension Members
 
 The core library only supports an `<inheritdoc>` element that names an extension member in a method of the same static class. Inheriting the documentation of an extension member from a method of another type, or from another extension member, could be supported by resolving the `cref` attribute the same way, through the pending method table.
-
-### Culture Option
-
-The core library currently uses the current culture to format messages in `PrintPatternsAsync` and `PrintStatsAsync`. The client should be able to specify which culture to use, keeping the current culture the default.
 
 [csharp-definition-annex-d]: https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/documentation-comments
 [csharp-definition-keywords]: https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/lexical-structure#644-keywords
