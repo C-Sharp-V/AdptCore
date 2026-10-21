@@ -863,7 +863,13 @@ Sometimes the same condition is duplicated for different parameters. For example
 
 Sometimes different patterns can be associated with the same condition. And sometimes the condition is a logical AND of several independent conditions. Instead of duplicating the condition for each pattern, and to make conditions simpler, we could associate a list of patterns to a list of conditions.
 
+### Incremental Hash
+
+Instead of reading the documentation stream twice, we should compute the hash incrementally as we read it. If implemented, the documentation stream no longer has to be seekable. We would no longer require reading from position 0, and retrying after a failed call to `Convert` would require a new converter created with a fresh stream.
+
 ### Async Conversion
+
+This feature should be implemented after [Incremental Hash](#incremental-hash). Sources that benefit from async reading are usually not seekable.
 
 Since `Convert` works on streams we should use async methods to read and write data. This would require the `Convert` method to be async. For completeness the callback should be async as well.
 
