@@ -2,6 +2,7 @@ namespace CSharpV.Adpt.Core.Test;
 
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using CSharpV.Models;
 using NUnit.Framework;
 using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
@@ -15,12 +16,12 @@ internal sealed class ExtensionBlockTests
     private const string GenericGrouping = "<G>$EF56`1";
 
     [Test]
-    public void TestInstanceMember()
+    public async Task TestInstanceMember()
     {
         AssemblyContract Expected = EContract(RepeatContract);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, RepeatSkeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -28,7 +29,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestStaticMember()
+    public async Task TestStaticMember()
     {
         const string Signature = "Make(System.String)";
         const string SkeletonName = $"{TypeFullName}.{Grouping}.Make(System.String)";
@@ -39,7 +40,7 @@ internal sealed class ExtensionBlockTests
         AssemblyContract Expected = EContract(ContractBuilder.Method(Signature, NotNull));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ImplementationMember(Signature, SkeletonName), ReceiverMarker, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -47,7 +48,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestStaticMemberHasNoReceiver()
+    public async Task TestStaticMemberHasNoReceiver()
     {
         const string Signature = "Make(System.String)";
         const string SkeletonName = $"{TypeFullName}.{Grouping}.Make(System.String)";
@@ -55,9 +56,9 @@ internal sealed class ExtensionBlockTests
         string Skeleton = SkeletonMember(SkeletonName, Param("value"), ExceptionTag(ArgumentNullCref, ReceiverNullDescription));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ImplementationMember(Signature, SkeletonName), ReceiverMarker, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
         Conversion.Recorder.Clear();
-        Conversion.Converter.PrintPatterns(maxPatternToDisplay: 10);
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 10).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -65,7 +66,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestReceiverPattern()
+    public async Task TestReceiverPattern()
     {
         string[] Expected =
         [
@@ -74,9 +75,9 @@ internal sealed class ExtensionBlockTests
         ];
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, RepeatSkeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
         Conversion.Recorder.Clear();
-        Conversion.Converter.PrintPatterns(maxPatternToDisplay: 10);
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 10).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -84,7 +85,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestKeywordReceiver()
+    public async Task TestKeywordReceiver()
     {
         const string Description = """<paramref name="class" /> is null.""";
 
@@ -92,7 +93,7 @@ internal sealed class ExtensionBlockTests
         string Skeleton = SkeletonMember(RepeatSkeletonName, Param(CountName), ExceptionTag(ArgumentNullCref, Description));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, Marker, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -100,13 +101,13 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestReceiverPatternWithoutReceiver()
+    public async Task TestReceiverPatternWithoutReceiver()
     {
         string Method = SampleMembers.TextMethod("Bar", """<paramref name="|R|"/> is null.""");
         AssemblyContract Contract = SampleMembers.FooContract();
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -114,7 +115,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestGenericBlock()
+    public async Task TestGenericBlock()
     {
         const string Signature = "AddMany``2(System.Collections.Generic.List{``0},``1)";
         const string SkeletonName = $"{TypeFullName}.{GenericGrouping}.AddMany``1(``0)";
@@ -128,7 +129,7 @@ internal sealed class ExtensionBlockTests
         AssemblyContract Expected = EContract(ContractBuilder.Method(Signature, ListNotNull, ItemNotNull));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ImplementationMember(Signature, SkeletonName), Marker, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -136,7 +137,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestBlockTypeParameter()
+    public async Task TestBlockTypeParameter()
     {
         const string Signature = "Find``1(System.Collections.Generic.List{``0},``0)";
         const string SkeletonName = $"{TypeFullName}.{GenericGrouping}.Find(`0)";
@@ -148,7 +149,7 @@ internal sealed class ExtensionBlockTests
         AssemblyContract Expected = EContract(ContractBuilder.Method(Signature, NotNull));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ImplementationMember(Signature, SkeletonName), Marker, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -156,7 +157,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestBlocksSharingGrouping()
+    public async Task TestBlocksSharingGrouping()
     {
         const string FirstSignature = "A(System.String,System.Int32)";
         const string SecondSignature = "B(System.String,System.Int32)";
@@ -178,7 +179,7 @@ internal sealed class ExtensionBlockTests
                                                                 FirstSkeleton,
                                                                 SecondMarker,
                                                                 SecondSkeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -186,7 +187,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestUndocumentedBlockUsesLastMarker()
+    public async Task TestUndocumentedBlockUsesLastMarker()
     {
         const string FirstSignature = "A(System.String,System.Int32)";
         const string SecondSignature = "B(System.String,System.Int32)";
@@ -210,7 +211,7 @@ internal sealed class ExtensionBlockTests
                                                                 ReceiverMarker,
                                                                 FirstSkeleton,
                                                                 SecondSkeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -218,7 +219,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestReceiverOfOtherGroupingNotUsed()
+    public async Task TestReceiverOfOtherGroupingNotUsed()
     {
         const string Signature = "Z(System.String)";
         const string SkeletonName = $"{TypeFullName}.{OtherGrouping}.Z";
@@ -233,7 +234,7 @@ internal sealed class ExtensionBlockTests
                                                                 ReceiverMarker,
                                                                 RepeatSkeleton,
                                                                 Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -241,13 +242,13 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestMarkerWithoutParam()
+    public async Task TestMarkerWithoutParam()
     {
         string Marker = MarkerMember(MarkerFullName, "<summary>Block.</summary>");
         AssemblyContract Expected = EContract(ContractBuilder.Method(RepeatSignature, CountPrecondition));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, Marker, RepeatSkeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -255,13 +256,13 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestOtherChildrenOfMarkerIgnored()
+    public async Task TestOtherChildrenOfMarkerIgnored()
     {
         string Marker = MarkerMember(MarkerFullName, Param(ReceiverName), """<exception cref="invalid"/>""", "<inheritdoc/>", "<inheritdoc/>");
         AssemblyContract Expected = EContract(RepeatContract);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, Marker, RepeatSkeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -269,13 +270,13 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestMarkerKeepsCurrentType()
+    public async Task TestMarkerKeepsCurrentType()
     {
         string Method = MethodMember($"{TypeFullName}.{SampleMembers.MethodSignature}", Param(SampleMembers.ParamName), ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
         AssemblyContract Expected = EContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ReceiverMarker, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -283,7 +284,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestTypeResetsReceiver()
+    public async Task TestTypeResetsReceiver()
     {
         const string OtherTypeFullName = "Ns.F";
         const string SkeletonName = $"{OtherTypeFullName}.{Grouping}.A(System.Int32)";
@@ -296,7 +297,7 @@ internal sealed class ExtensionBlockTests
         AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(Namespace, Type));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ReceiverMarker, TypeMember(OtherTypeFullName), Implementation, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -304,12 +305,12 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestAlteredMethodMessage()
+    public async Task TestAlteredMethodMessage()
     {
         ConverterOptions Options = new() { DisplayAlteredMethods = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, RepeatSkeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -317,7 +318,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestStats()
+    public async Task TestStats()
     {
         const string PropertySkeletonName = $"{TypeFullName}.{Grouping}.Len";
 
@@ -334,22 +335,22 @@ internal sealed class ExtensionBlockTests
         string Property = $"""<member name="P:{Escape(PropertySkeletonName)}"><summary>Property.</summary></member>""";
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, Accessor, ReceiverMarker, RepeatSkeleton, Property);
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.Clear();
 
-        Conversion.Converter.PrintStats();
+        await Conversion.Converter.PrintStatsAsync().ConfigureAwait(false);
 
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
     }
 
     [Test]
-    public void TestSkeletonEmptyInheritDoc()
+    public async Task TestSkeletonEmptyInheritDoc()
     {
         string Skeleton = SkeletonMember(RepeatSkeletonName, "<inheritdoc/>");
         AssemblyContract Expected = EContract(ContractBuilder.InheritedMethod(RepeatSignature, FullMethodName.Empty));
 
         using TestConversion Conversion = TestConversion.Create(EContract(RepeatContract), EType, RepeatImplementation, ReceiverMarker, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -357,13 +358,13 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestSkeletonInheritDoc()
+    public async Task TestSkeletonInheritDoc()
     {
         string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag("M:Ns.IBase.Bar(System.String)"));
         AssemblyContract Expected = EContract(ContractBuilder.InheritedMethod(RepeatSignature, new FullMethodName("Ns", "IBase", "Bar(System.String)")));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -372,14 +373,14 @@ internal sealed class ExtensionBlockTests
 
     [TestCase($"M:{TypeFullName}.{Grouping}.Other(System.Int32)")]
     [TestCase($"P:{TypeFullName}.{Grouping}.Len")]
-    public void TestSkeletonInheritsFromExtensionMember(string cref)
+    public async Task TestSkeletonInheritsFromExtensionMember(string cref)
     {
         string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag(Escape(cref)));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <inheritdoc> cref '{cref}' in '{RepeatSkeletonName}'."]));
     }
 
@@ -388,14 +389,14 @@ internal sealed class ExtensionBlockTests
     [TestCase($"F:{TypeFullName}.Field")]
     [TestCase($"E:{TypeFullName}.Changed")]
     [TestCase($"P:Ns.Other.{Grouping}.Len")]
-    public void TestSkeletonInheritsFromNonMethod(string cref)
+    public async Task TestSkeletonInheritsFromNonMethod(string cref)
     {
         Precondition HandMade = ContractBuilder.ManualPrecondition("count < 100", nameof(ArgumentOutOfRangeException), "Hand made.");
         AssemblyContract Contract = EContract(ContractBuilder.Method(RepeatSignature, ReceiverNullPrecondition, HandMade));
         string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag(Escape(cref)));
 
         using TestConversion Conversion = TestConversion.Create(Contract, EType, RepeatImplementation, ReceiverMarker, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -403,12 +404,12 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestSkeletonInheritsFromNonMethodAddsNoContract()
+    public async Task TestSkeletonInheritsFromNonMethodAddsNoContract()
     {
         string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag($"P:{TypeFullName}.Text"));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -416,13 +417,13 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestSkeletonInheritsFromNonMethodSkipsParameterCount()
+    public async Task TestSkeletonInheritsFromNonMethodSkipsParameterCount()
     {
         string Implementation = ImplementationMember("Repeat(System.String,System.Int32,System.Int32)", RepeatSkeletonName);
         string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag($"P:{TypeFullName}.Text"));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, Implementation, ReceiverMarker, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -430,7 +431,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestSkeletonInheritsFromNonMethodStats()
+    public async Task TestSkeletonInheritsFromNonMethodStats()
     {
         string[] Expected =
         [
@@ -444,46 +445,46 @@ internal sealed class ExtensionBlockTests
         string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag($"P:{TypeFullName}.Text"));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.Clear();
 
-        Conversion.Converter.PrintStats();
+        await Conversion.Converter.PrintStatsAsync().ConfigureAwait(false);
 
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
     }
 
     [Test]
-    public void TestSkeletonInheritsFromNonMethodWithoutImplementation()
+    public async Task TestSkeletonInheritsFromNonMethodWithoutImplementation()
     {
         string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag($"P:{TypeFullName}.Text"));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ReceiverMarker, Skeleton);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"No implementation method for extension member '{RepeatSkeletonName}'."]));
     }
 
     [Test]
-    public void TestSkeletonWithInvalidParam()
+    public async Task TestSkeletonWithInvalidParam()
     {
         string Skeleton = SkeletonMember(RepeatSkeletonName, Param("@count"));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <param> name '@count' in '{RepeatSkeletonName}'."]));
     }
 
     [Test]
-    public void TestExplicitSkeletonReplacesInheritDoc()
+    public async Task TestExplicitSkeletonReplacesInheritDoc()
     {
         AssemblyContract Contract = EContract(ContractBuilder.InheritedMethod(RepeatSignature, FullMethodName.Empty));
         AssemblyContract Expected = EContract(RepeatContract);
 
         using TestConversion Conversion = TestConversion.Create(Contract, EType, RepeatImplementation, ReceiverMarker, RepeatSkeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -491,7 +492,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestUnconvertedSkeletonRemovesGeneratedConditions()
+    public async Task TestUnconvertedSkeletonRemovesGeneratedConditions()
     {
         Precondition HandMade = ContractBuilder.ManualPrecondition("count < 100", nameof(ArgumentOutOfRangeException), "Hand made.");
         AssemblyContract Contract = EContract(ContractBuilder.Method(RepeatSignature, ReceiverNullPrecondition, CountPrecondition, HandMade));
@@ -499,7 +500,7 @@ internal sealed class ExtensionBlockTests
         string Skeleton = SkeletonMember(RepeatSkeletonName, Param(CountName));
 
         using TestConversion Conversion = TestConversion.Create(Contract, EType, RepeatImplementation, ReceiverMarker, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -507,7 +508,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestSkeletonDeclaredConditions()
+    public async Task TestSkeletonDeclaredConditions()
     {
         const string ReceiverCondition = "s.Length > 0";
         const string ReceiverDescription = "The receiver is not empty.";
@@ -528,7 +529,7 @@ internal sealed class ExtensionBlockTests
         AssemblyContract Expected = EContract(Repeat);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -536,19 +537,19 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestSkeletonWithInvalidPrecondition()
+    public async Task TestSkeletonWithInvalidPrecondition()
     {
         string Skeleton = SkeletonMember(RepeatSkeletonName, Param(CountName), PreconditionTag(InvalidOperationCref, "count > 0", "Invalid."));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <precondition> exception '{InvalidOperationCref}' in '{RepeatSkeletonName}'."]));
     }
 
     [Test]
-    public void TestMarkerAfterNestedType()
+    public async Task TestMarkerAfterNestedType()
     {
         const string NestedFullName = $"{TypeFullName}.N";
 
@@ -572,7 +573,7 @@ internal sealed class ExtensionBlockTests
                                                                 After,
                                                                 ReceiverMarker,
                                                                 RepeatSkeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -580,7 +581,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestOrdinaryMethodInheritsFromExtensionMember()
+    public async Task TestOrdinaryMethodInheritsFromExtensionMember()
     {
         const string Signature = "Twice(System.String,System.Int32)";
 
@@ -593,7 +594,7 @@ internal sealed class ExtensionBlockTests
                                                                 ImplementationMember(Signature, RepeatSkeletonName),
                                                                 ReceiverMarker,
                                                                 RepeatSkeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -601,7 +602,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestAccessorIgnored()
+    public async Task TestAccessorIgnored()
     {
         const string Signature = "get_Len(System.String)";
         const string PropertySkeletonName = $"{TypeFullName}.{Grouping}.Len";
@@ -612,7 +613,7 @@ internal sealed class ExtensionBlockTests
         AssemblyContract Expected = EContract();
 
         using TestConversion Conversion = TestConversion.Create(Contract, EType, Accessor, ReceiverMarker, Property);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -622,12 +623,12 @@ internal sealed class ExtensionBlockTests
     [TestCase($"P:{TypeFullName}.<G>$")]
     [TestCase($"P:{TypeFullName}.<G>$_.Len")]
     [TestCase($"P:{TypeFullName}.{Grouping}.Len(")]
-    public void TestAccessorCrefNotChecked(string cref)
+    public async Task TestAccessorCrefNotChecked(string cref)
     {
         string Accessor = MethodMember($"{TypeFullName}.get_Len(System.String)", InheritDocTag(Escape(cref)));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, Accessor);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -635,7 +636,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestOtherTypeExtensionPropertySkipped()
+    public async Task TestOtherTypeExtensionPropertySkipped()
     {
         const string Signature = "get_Len(System.String)";
 
@@ -643,7 +644,7 @@ internal sealed class ExtensionBlockTests
         string Method = MethodMember($"{TypeFullName}.{Signature}", InheritDocTag(Escape($"P:Ns.Other.{Grouping}.Len")));
 
         using TestConversion Conversion = TestConversion.Create(Contract, EType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -651,7 +652,7 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestAccessorWithOtherChild()
+    public async Task TestAccessorWithOtherChild()
     {
         const string AccessorFullName = $"{TypeFullName}.get_Len(System.String)";
 
@@ -660,7 +661,7 @@ internal sealed class ExtensionBlockTests
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, Accessor);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition> or <postcondition> elements in '{AccessorFullName}'."]));
     }
 
@@ -677,46 +678,46 @@ internal sealed class ExtensionBlockTests
     [TestCase($"{TypeFullName}.{Grouping}.<X>$M1")]
     [TestCase($"Ns.Other.{Grouping}.{Marker}")]
     [TestCase($"Ns.{Grouping}.{Marker}")]
-    public void TestInvalidMarkerName(string fullName)
+    public async Task TestInvalidMarkerName(string fullName)
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, MarkerMember(fullName, Param(ReceiverName)));
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported type name '{fullName}'."]));
     }
 
     [Test]
-    public void TestMarkerWithoutType()
+    public async Task TestMarkerWithoutType()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), ReceiverMarker);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported type name '{MarkerFullName}'."]));
     }
 
     [Test]
-    public void TestMarkerWithTwoParams()
+    public async Task TestMarkerWithTwoParams()
     {
         string Marker = MarkerMember(MarkerFullName, Param(ReceiverName), Param("t"));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, Marker);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"More than one <param> element in '{MarkerFullName}'."]));
     }
 
     [Test]
-    public void TestMarkerWithInvalidParam()
+    public async Task TestMarkerWithInvalidParam()
     {
         string Marker = MarkerMember(MarkerFullName, Param("@s"));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, Marker);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <param> name '@s' in '{MarkerFullName}'."]));
     }
 
@@ -729,14 +730,14 @@ internal sealed class ExtensionBlockTests
     [TestCase($"M:{TypeFullName}.{Grouping}.Repeat(System.Int32@@)")]
     [TestCase($"M:{TypeFullName}.{Grouping}.{Marker}.Repeat(System.Int32)")]
     [TestCase($"M:Ns.Other.{Grouping}.Repeat(System.Int32)")]
-    public void TestInvalidImplementationCref(string cref)
+    public async Task TestInvalidImplementationCref(string cref)
     {
         string Implementation = MethodMember(RepeatFullName, InheritDocTag(Escape(cref)));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, Implementation);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <inheritdoc> cref '{cref}' in '{RepeatFullName}'."]));
     }
 
@@ -749,22 +750,22 @@ internal sealed class ExtensionBlockTests
     [TestCase($"{TypeFullName}.{GenericGrouping}.Repeat(`1)")]
     [TestCase($"{TypeFullName}.{Grouping}.Repeat(System.Int32@@)")]
     [TestCase($"{TypeFullName}.{Grouping}.{Marker}.Repeat(System.Int32)")]
-    public void TestInvalidSkeletonName(string fullName)
+    public async Task TestInvalidSkeletonName(string fullName)
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, SkeletonMember(fullName));
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported method signature in '{fullName}'."]));
     }
 
     [Test]
-    public void TestSkippedImplementation()
+    public async Task TestSkippedImplementation()
     {
         const string Signature = "Repeat(System.String,System.Int32,)";
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ImplementationMember(Signature, RepeatSkeletonName), ReceiverMarker, RepeatSkeleton);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.False);
@@ -773,55 +774,55 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
-    public void TestSkeletonWithoutImplementation()
+    public async Task TestSkeletonWithoutImplementation()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ReceiverMarker, RepeatSkeleton);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"No implementation method for extension member '{RepeatSkeletonName}'."]));
     }
 
     [Test]
-    public void TestSkeletonBeforeImplementation()
+    public async Task TestSkeletonBeforeImplementation()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ReceiverMarker, RepeatSkeleton, RepeatImplementation);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"No implementation method for extension member '{RepeatSkeletonName}'."]));
     }
 
     [Test]
-    public void TestSkeletonDocumentedTwice()
+    public async Task TestSkeletonDocumentedTwice()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, RepeatSkeleton, RepeatSkeleton);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"No implementation method for extension member '{RepeatSkeletonName}'."]));
     }
 
     [Test]
-    public void TestImplementationWithoutSkeleton()
+    public async Task TestImplementationWithoutSkeleton()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"No extension member '{RepeatSkeletonName}' for implementation method '{RepeatFullName}'."]));
     }
 
     [TestCase("Repeat(System.String,System.Int32,System.Int32)")]
     [TestCase("Repeat")]
-    public void TestParameterCountMismatch(string signature)
+    public async Task TestParameterCountMismatch(string signature)
     {
         string Implementation = ImplementationMember(signature, RepeatSkeletonName);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, Implementation, ReceiverMarker, RepeatSkeleton);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList,
                     Is.EqualTo([$"Parameter count mismatch between implementation method '{TypeFullName}.{signature}' and extension member '{RepeatSkeletonName}'."]));
     }

@@ -5,6 +5,7 @@ using System.Buffers.Text;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Tasks;
 using CSharpV.Models;
 using NUnit.Framework;
 using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
@@ -13,11 +14,11 @@ using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
 internal sealed class ClosingUpTests
 {
     [Test]
-    public void TestHash()
+    public async Task TestHash()
     {
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
         string Expected = Base64Url.EncodeToString(SHA256.HashData(Conversion.DocumentationStream.ToArray()));
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -25,7 +26,7 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestHashFromCurrentPosition()
+    public async Task TestHashFromCurrentPosition()
     {
         byte[] Prefix = [0xFF, 0xFE, 0x00];
         byte[] Documentation = Encoding.UTF8.GetBytes(Build(SampleMembers.FooType, SampleMembers.BarMethod));
@@ -34,7 +35,7 @@ internal sealed class ClosingUpTests
 
         using TestConversion Conversion = TestConversion.FromStreams(DocumentationStream, ContractBuilder.ToStream(SampleMembers.FooContract()), ConverterOptions.Empty);
         DocumentationStream.Position = Prefix.Length;
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -42,13 +43,13 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestHashIncludesTrailingBytes()
+    public async Task TestHashIncludesTrailingBytes()
     {
         string Document = $"{Build(SampleMembers.FooType, SampleMembers.BarMethod)}\r\n\r\n    \r\n";
 
         using TestConversion Conversion = TestConversion.FromDocument(Document, SampleMembers.FooContract());
         string Expected = Base64Url.EncodeToString(SHA256.HashData(Conversion.DocumentationStream.ToArray()));
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -56,7 +57,7 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestHashOfChunkedStream()
+    public async Task TestHashOfChunkedStream()
     {
         byte[] Documentation = Encoding.UTF8.GetBytes(Build(SampleMembers.FooType, SampleMembers.BarMethod));
         string Expected = Base64Url.EncodeToString(SHA256.HashData(Documentation));
@@ -64,7 +65,7 @@ internal sealed class ClosingUpTests
         using TestConversion Conversion = TestConversion.FromStreams(new ChunkedStream(Documentation, chunkSize: 7),
                                                                      ContractBuilder.ToStream(SampleMembers.FooContract()),
                                                                      ConverterOptions.Empty);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -72,14 +73,14 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestVersionOverridden()
+    public async Task TestVersionOverridden()
     {
         const string Version = "2.0.0";
 
         ConverterOptions Options = new() { Version = Version };
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -87,10 +88,10 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestVersionKept()
+    public async Task TestVersionKept()
     {
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(), SampleMembers.FooType);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -98,14 +99,14 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestUndocumentedNamespaceRemoved()
+    public async Task TestUndocumentedNamespaceRemoved()
     {
         NamespaceContract Documented = ContractBuilder.Namespace("NsA", ContractBuilder.Type("NsA.Foo"));
         NamespaceContract Undocumented = ContractBuilder.Namespace("NsB", ContractBuilder.Type("NsB.Bar"));
         AssemblyContract Contract = ContractBuilder.Assembly(Documented, Undocumented);
 
         using TestConversion Conversion = TestConversion.Create(Contract, TypeMember("NsA.Foo"));
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -113,14 +114,14 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestMethodsOfUndocumentedNamespaceRemoved()
+    public async Task TestMethodsOfUndocumentedNamespaceRemoved()
     {
         NamespaceContract Documented = ContractBuilder.Namespace("NsA", ContractBuilder.Type("NsA.Foo"));
         NamespaceContract Undocumented = ContractBuilder.Namespace("NsB", ContractBuilder.Type("NsB.Bar", ContractBuilder.Method("Run")));
         AssemblyContract Contract = ContractBuilder.Assembly(Documented, Undocumented);
 
         using TestConversion Conversion = TestConversion.Create(Contract, TypeMember("NsA.Foo"));
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -128,7 +129,7 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestMethodsOfUndocumentedTypeRemoved()
+    public async Task TestMethodsOfUndocumentedTypeRemoved()
     {
         TypeContract Documented = ContractBuilder.Type(SampleMembers.TypeFullName);
         TypeContract Undocumented = ContractBuilder.Type("Ns.Old", ContractBuilder.Method("Run"));
@@ -136,7 +137,7 @@ internal sealed class ClosingUpTests
         AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, Documented));
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -144,14 +145,14 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestExistingEmptyNamespaceKept()
+    public async Task TestExistingEmptyNamespaceKept()
     {
         NamespaceContract Documented = ContractBuilder.Namespace(SampleMembers.Namespace, ContractBuilder.Type(SampleMembers.TypeFullName));
         NamespaceContract Empty = ContractBuilder.Namespace("Empty");
         AssemblyContract Contract = ContractBuilder.Assembly(Documented, Empty);
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -159,14 +160,14 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestNewNamespaceAddedLast()
+    public async Task TestNewNamespaceAddedLast()
     {
         NamespaceContract Existing = ContractBuilder.Namespace(SampleMembers.Namespace, ContractBuilder.Type(SampleMembers.TypeFullName));
         string NewMethod = MethodMember($"New.Baz.{SampleMembers.MethodSignature}", Param(SampleMembers.ParamName), ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
         NamespaceContract Added = ContractBuilder.Namespace("New", ContractBuilder.Type("New.Baz", SampleMembers.BarContract));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(Existing), SampleMembers.FooType, TypeMember("New.Baz"), NewMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -174,7 +175,7 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestNewTypeAddedLast()
+    public async Task TestNewTypeAddedLast()
     {
         TypeContract Existing = ContractBuilder.Type(SampleMembers.TypeFullName);
         string NewMethod = MethodMember($"Ns.Baz.{SampleMembers.MethodSignature}", Param(SampleMembers.ParamName), ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
@@ -183,7 +184,7 @@ internal sealed class ClosingUpTests
         AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, Existing, Added));
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, TypeMember("Ns.Baz"), NewMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -191,7 +192,7 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestMethodReplacedInPlaceAndAddedLast()
+    public async Task TestMethodReplacedInPlaceAndAddedLast()
     {
         MethodContract Second = ContractBuilder.Method("Second(System.String)", ContractBuilder.Precondition("old", nameof(ArgumentNullException), SampleMembers.NullDescription));
         MethodContract SecondUpdated = ContractBuilder.Method("Second(System.String)", SampleMembers.NullPrecondition);
@@ -202,7 +203,7 @@ internal sealed class ClosingUpTests
                                                                 SampleMembers.FooType,
                                                                 MethodMember("Ns.Foo.First(System.String)", Param(SampleMembers.ParamName), ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription)),
                                                                 MethodMember("Ns.Foo.Second(System.String)", Param(SampleMembers.ParamName), ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription)));
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -210,10 +211,10 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestTypeWithoutConvertedMethodNotAdded()
+    public async Task TestTypeWithoutConvertedMethodNotAdded()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarUnknownMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -221,12 +222,12 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestDisplayAlteredMethods()
+    public async Task TestDisplayAlteredMethods()
     {
         ConverterOptions Options = new() { DisplayAlteredMethods = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -234,7 +235,7 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestDisplayAlteredGenericMethod()
+    public async Task TestDisplayAlteredGenericMethod()
     {
         const string TypeFullName = "Ns.Foo`1";
         const string MethodFullName = "Ns.Foo`1.Bar``1(`0,``0)";
@@ -244,7 +245,7 @@ internal sealed class ClosingUpTests
         string Method = MethodMember(MethodFullName, Param("first"), Param("second"), ExceptionTag(ArgumentNullCref, Description));
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), TypeMember(TypeFullName), Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -252,13 +253,13 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestDisplayAlteredInheritedMethod()
+    public async Task TestDisplayAlteredInheritedMethod()
     {
         ConverterOptions Options = new() { DisplayAlteredMethods = true };
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag("M:Ns.IBase.Bar(System.String)"));
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -266,12 +267,12 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestNoDisplayWhenUnchanged()
+    public async Task TestNoDisplayWhenUnchanged()
     {
         ConverterOptions Options = new() { DisplayAlteredMethods = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(SampleMembers.BarContract), SampleMembers.FooType, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -279,7 +280,7 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestNoDisplayWhenInheritDocUnchanged()
+    public async Task TestNoDisplayWhenInheritDocUnchanged()
     {
         const string BaseCref = "M:Ns.IBase.Bar(System.String)";
 
@@ -288,7 +289,7 @@ internal sealed class ClosingUpTests
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(BaseCref));
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(Inherited), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -296,12 +297,12 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestDisplayWhenGeneratedConditionRemoved()
+    public async Task TestDisplayWhenGeneratedConditionRemoved()
     {
         ConverterOptions Options = new() { DisplayAlteredMethods = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(SampleMembers.BarContract), SampleMembers.FooType, SampleMembers.BarUnknownMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -309,14 +310,14 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestNoDisplayWhenManualConditionKept()
+    public async Task TestNoDisplayWhenManualConditionKept()
     {
         ConverterOptions Options = new() { DisplayAlteredMethods = true };
         Precondition HandMade = ContractBuilder.ManualPrecondition("text.Length > 0", nameof(ArgumentException), "Hand made.");
         AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method(SampleMembers.MethodSignature, HandMade));
 
         using TestConversion Conversion = TestConversion.Create(Options, Contract, SampleMembers.FooType, SampleMembers.BarUnknownMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -324,14 +325,14 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestDisplayWhenExactCopyAdopted()
+    public async Task TestDisplayWhenExactCopyAdopted()
     {
         ConverterOptions Options = new() { DisplayAlteredMethods = true };
         Precondition Copy = ContractBuilder.ManualPrecondition(SampleMembers.NullCondition, nameof(ArgumentNullException), SampleMembers.NullDescription);
         AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method(SampleMembers.MethodSignature, Copy));
 
         using TestConversion Conversion = TestConversion.Create(Options, Contract, SampleMembers.FooType, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -339,15 +340,15 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestNoDisplayOnSecondConversion()
+    public async Task TestNoDisplayOnSecondConversion()
     {
         ConverterOptions Options = new() { DisplayAlteredMethods = true };
 
         using TestConversion First = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
-        Assert.That(First.Convert(), Is.True);
+        Assert.That(await First.ConvertAsync().ConfigureAwait(false), Is.True);
 
         using TestConversion Second = TestConversion.Create(Options, First.ReadOutput(), SampleMembers.FooType, SampleMembers.BarMethod);
-        bool IsSuccess = Second.Convert();
+        bool IsSuccess = await Second.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(First.Recorder.InformationList, Is.EqualTo([$"{SampleMembers.MethodFullName}."]));
@@ -356,12 +357,12 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestNoDisplayWhenNotAdded()
+    public async Task TestNoDisplayWhenNotAdded()
     {
         ConverterOptions Options = new() { DisplayAlteredMethods = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarUnknownMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -369,10 +370,10 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestNoDisplayByDefault()
+    public async Task TestNoDisplayByDefault()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -380,10 +381,10 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestOutputPosition()
+    public async Task TestOutputPosition()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);

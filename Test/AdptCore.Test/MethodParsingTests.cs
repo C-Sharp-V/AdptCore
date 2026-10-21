@@ -2,6 +2,7 @@ namespace CSharpV.Adpt.Core.Test;
 
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using CSharpV.Models;
 using NUnit.Framework;
 using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
@@ -10,24 +11,24 @@ using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
 internal sealed class MethodParsingTests
 {
     [Test]
-    public void TestMethodWithoutType()
+    public async Task TestMethodWithoutType()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.BarMethod);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Method '{SampleMembers.MethodFullName}' does not belong to a documented type."]));
     }
 
     [TestCase("Ns.Other.Bar")]
     [TestCase("Ns.FooBar.Baz")]
     [TestCase("Ns.Foo")]
-    public void TestMethodOfOtherType(string fullName)
+    public async Task TestMethodOfOtherType(string fullName)
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, MethodMember(fullName));
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Method '{fullName}' does not belong to a documented type."]));
     }
 
@@ -57,19 +58,19 @@ internal sealed class MethodParsingTests
     [TestCase("Ns.Foo.System#IEquatable{System#String{}}#Equals(System.String)")]
     [TestCase("Ns.Foo.System#IEquatable{`0}#Equals(`0)")]
     [TestCase("Ns.Foo.Bar(Outer{System.Int32}.Inner)")]
-    public void TestUnsupportedMethodSignature(string fullName)
-        => AssertUnsupportedMethodSignature(fullName);
+    public async Task TestUnsupportedMethodSignature(string fullName)
+        => await AssertUnsupportedMethodSignatureAsync(fullName).ConfigureAwait(false);
 
     [TestCase("System.Runtime.Intrinsics.Vector128", "As``2(System.Runtime.Intrinsics.Vector128{T})")]
     [TestCase("System.ArraySegment`1", "op_Implicit(T[])~System.ArraySegment{`0}")]
     [TestCase("System.Runtime.InteropServices.Java.JavaMarshal", "Initialize(delegate* unmanaged{System.Runtime.InteropServices.Java.MarkCrossReferencesArgs*, System.Void})")]
     [TestCase("Ns.E", "Initialize()")]
-    public void TestSignatureNotWrittenByCompiler(string typeFullName, string signature)
+    public async Task TestSignatureNotWrittenByCompiler(string typeFullName, string signature)
     {
         string FullName = $"{typeFullName}.{signature}";
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), TypeMember(typeFullName), MethodMember(FullName));
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -78,14 +79,14 @@ internal sealed class MethodParsingTests
     }
 
     [Test]
-    public void TestSkippedMethodContentNotChecked()
+    public async Task TestSkippedMethodContentNotChecked()
     {
         const string FullName = "Ns.Foo.Bar()";
 
         string Method = MethodMember(FullName, Param("@text"), ExceptionTag("N:Ns", SampleMembers.NullDescription), InheritDocTag("N:Ns"));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -94,14 +95,14 @@ internal sealed class MethodParsingTests
     }
 
     [Test]
-    public void TestSkippedMethodKeepsOtherContracts()
+    public async Task TestSkippedMethodKeepsOtherContracts()
     {
         const string FullName = "Ns.Foo.Bar()";
 
         AssemblyContract Contract = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, MethodMember(FullName), SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -136,38 +137,38 @@ internal sealed class MethodParsingTests
     [TestCase("Bar(System.Collections.Generic.Dictionary{System.Int32,System.String}.KeyCollection)")]
     [TestCase("Bar(Ns.Outer{System.Int32}.Inner{System.String}.Deepest)")]
     [TestCase("Bar(Ns.NonGenericOuter.Nested)")]
-    public void TestValidMethodSignature(string signature)
-        => AssertValidMethodSignature(signature);
+    public async Task TestValidMethodSignature(string signature)
+        => await AssertValidMethodSignatureAsync(signature).ConfigureAwait(false);
 
     [Test]
-    public void TestMaxArrayRank()
-        => AssertValidMethodSignature($"Bar(System.String{ArraySuffix(MaxArrayRank)})");
+    public async Task TestMaxArrayRank()
+        => await AssertValidMethodSignatureAsync($"Bar(System.String{ArraySuffix(MaxArrayRank)})").ConfigureAwait(false);
 
     [Test]
-    public void TestArrayRankAboveLimit()
-        => AssertUnsupportedMethodSignature($"{SampleMembers.TypeFullName}.Bar(System.String{ArraySuffix(MaxArrayRank + 1)})");
+    public async Task TestArrayRankAboveLimit()
+        => await AssertUnsupportedMethodSignatureAsync($"{SampleMembers.TypeFullName}.Bar(System.String{ArraySuffix(MaxArrayRank + 1)})").ConfigureAwait(false);
 
     [Test]
-    public void TestMaxNestingDepth()
-        => AssertValidMethodSignature($"Bar(System.String{JaggedArraySuffix(StringFormatHelper.MaxNestingDepth)})");
+    public async Task TestMaxNestingDepth()
+        => await AssertValidMethodSignatureAsync($"Bar(System.String{JaggedArraySuffix(StringFormatHelper.MaxNestingDepth)})").ConfigureAwait(false);
 
     [Test]
-    public void TestNestingDepthAboveLimit()
-        => AssertUnsupportedMethodSignature($"{SampleMembers.TypeFullName}.Bar(System.String{JaggedArraySuffix(StringFormatHelper.MaxNestingDepth + 1)})");
+    public async Task TestNestingDepthAboveLimit()
+        => await AssertUnsupportedMethodSignatureAsync($"{SampleMembers.TypeFullName}.Bar(System.String{JaggedArraySuffix(StringFormatHelper.MaxNestingDepth + 1)})").ConfigureAwait(false);
 
     [TestCase("<param/>", "")]
     [TestCase("""<param name="">Empty.</param>""", "")]
     [TestCase("""<param name="@text">Escaped.</param>""", "@text")]
     [TestCase("""<param name="1text">Digit.</param>""", "1text")]
     [TestCase("""<param name="text value">Space.</param>""", "text value")]
-    public void TestInvalidParam(string param, string name)
+    public async Task TestInvalidParam(string param, string name)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, param, ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <param> name '{name}' in '{SampleMembers.MethodFullName}'."]));
     }
 
@@ -178,14 +179,14 @@ internal sealed class MethodParsingTests
     [TestCase("""<exception cref="T:">Text.</exception>""", "T:")]
     [TestCase("""<exception cref="!System.ArgumentNullException">Text.</exception>""", "!System.ArgumentNullException")]
     [TestCase("""<exception cref="P:System.ArgumentNullException">Text.</exception>""", "P:System.ArgumentNullException")]
-    public void TestInvalidException(string exception, string cref)
+    public async Task TestInvalidException(string exception, string cref)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, Param(SampleMembers.ParamName), exception);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <exception> cref '{cref}' in '{SampleMembers.MethodFullName}'."]));
     }
 
@@ -198,13 +199,13 @@ internal sealed class MethodParsingTests
     [TestCase($"""<exception cref="!:System.ArgumentNullException">{SampleMembers.NullDescription}</exception>""")]
     [TestCase($"""<exception cref="!:">{SampleMembers.NullDescription}</exception>""")]
     [TestCase($"""<exception cref="!:Not a type name at all">{SampleMembers.NullDescription}</exception>""")]
-    public void TestIgnoredException(string exception)
+    public async Task TestIgnoredException(string exception)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, Param(SampleMembers.ParamName), exception);
         AssemblyContract Expected = SampleMembers.FooContract();
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -213,7 +214,7 @@ internal sealed class MethodParsingTests
 
     [TestCase(InvalidOperationCref)]
     [TestCase("!:ArgumentNullException")]
-    public void TestIgnoredExceptionNextToConvertedOne(string ignoredCref)
+    public async Task TestIgnoredExceptionNextToConvertedOne(string ignoredCref)
     {
         string Method = MethodMember(SampleMembers.MethodFullName,
                                      Param(SampleMembers.ParamName),
@@ -222,7 +223,7 @@ internal sealed class MethodParsingTests
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -230,12 +231,12 @@ internal sealed class MethodParsingTests
     }
 
     [Test]
-    public void TestMethodDocumentedTwice()
+    public async Task TestMethodDocumentedTwice()
     {
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -243,13 +244,13 @@ internal sealed class MethodParsingTests
     }
 
     [Test]
-    public void TestUndocumentedMethodRemoved()
+    public async Task TestUndocumentedMethodRemoved()
     {
         AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method("Old"), SampleMembers.BarContract);
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -257,13 +258,13 @@ internal sealed class MethodParsingTests
     }
 
     [Test]
-    public void TestDocumentedMethodWithoutConversionKept()
+    public async Task TestDocumentedMethodWithoutConversionKept()
     {
         Precondition HandMade = ContractBuilder.ManualPrecondition("text.Length > 0", nameof(ArgumentException), "Hand made.");
         AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method(SampleMembers.MethodSignature, HandMade));
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, SampleMembers.BarUnknownMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -271,20 +272,20 @@ internal sealed class MethodParsingTests
     }
 
     [Test]
-    public void TestUndocumentedMethodWithExtendedParametersRemoved()
+    public async Task TestUndocumentedMethodWithExtendedParametersRemoved()
     {
         AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method("Old(System.String[]@,System.Byte*)"), SampleMembers.BarContract);
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
         Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
     }
 
-    private static void AssertValidMethodSignature(string signature)
+    private static async Task AssertValidMethodSignatureAsync(string signature)
     {
         string Method = MethodMember($"{SampleMembers.TypeFullName}.{signature}",
                                      Param(SampleMembers.ParamName),
@@ -292,20 +293,20 @@ internal sealed class MethodParsingTests
         AssemblyContract Expected = SampleMembers.FooContract(ContractBuilder.Method(signature, SampleMembers.NullPrecondition));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
         Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
     }
 
-    private static void AssertUnsupportedMethodSignature(string fullName)
+    private static async Task AssertUnsupportedMethodSignatureAsync(string fullName)
     {
         string Method = MethodMember(fullName, Param(SampleMembers.ParamName), ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);

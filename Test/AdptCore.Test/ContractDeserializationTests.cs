@@ -2,6 +2,7 @@ namespace CSharpV.Adpt.Core.Test;
 
 using System;
 using System.Text.Json;
+using System.Threading.Tasks;
 using CSharpV.Models;
 using NUnit.Framework;
 
@@ -9,41 +10,41 @@ using NUnit.Framework;
 internal sealed class ContractDeserializationTests
 {
     [Test]
-    public void TestNotJson()
+    public async Task TestNotJson()
     {
         const string NotJson = "not a contract";
 
         using TestConversion Conversion = TestConversion.FromContractText(NotJson, ConverterOptions.Empty, SampleMembers.FooType);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Has.One.Items.And.All.StartsWith("The code contract cannot be deserialized: "));
     }
 
     [Test]
-    public void TestEmptyContractStream()
+    public async Task TestEmptyContractStream()
     {
         using TestConversion Conversion = TestConversion.FromContractText(string.Empty, ConverterOptions.Empty, SampleMembers.FooType);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Has.One.Items.And.All.StartsWith("The code contract cannot be deserialized: "));
     }
 
     [Test]
-    public void TestNullJson()
+    public async Task TestNullJson()
     {
         const string Null = "null";
 
         using TestConversion Conversion = TestConversion.FromContractText(Null, ConverterOptions.Empty, SampleMembers.FooType);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo(["The code contract cannot be deserialized: The stream does not contain a code contract."]));
     }
 
     [Test]
-    public void TestNullCollectionInJson()
+    public async Task TestNullCollectionInJson()
     {
         const string Null = "null";
         const string Json = $$"""{"Namespaces":{{Null}}}""";
@@ -51,36 +52,36 @@ internal sealed class ContractDeserializationTests
         using TestConversion Conversion = TestConversion.FromContractText(Json, ConverterOptions.Empty, SampleMembers.FooType);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Has.One.Items.And.All.StartsWith("The code contract cannot be deserialized: "));
     }
 
     [Test]
-    public void TestInvalidContract()
+    public async Task TestInvalidContract()
     {
         AssemblyContract Contract = ContractBuilder.Assembly(ContractBuilder.Namespace("1Ns"));
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo(["The code contract is not valid."]));
     }
 
     [Test]
-    public void TestDuplicateNamespaces()
+    public async Task TestDuplicateNamespaces()
     {
         AssemblyContract Contract = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace), ContractBuilder.Namespace(SampleMembers.Namespace));
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo(["The code contract is not valid."]));
     }
 
     [Test]
-    public void TestContractWithExtendedParameters()
+    public async Task TestContractWithExtendedParameters()
     {
         const string Signature = "Bar(System.String[]@,System.Int32*[])";
         const string InheritedSignature = "Bar(System.String[0:,0:]@)";
@@ -90,7 +91,7 @@ internal sealed class ContractDeserializationTests
         string Method = DocumentationBuilder.MethodMember($"{SampleMembers.TypeFullName}.{Signature}", DocumentationBuilder.InheritDocTag($"M:Ns.IBase.{InheritedSignature}"));
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -98,7 +99,7 @@ internal sealed class ContractDeserializationTests
     }
 
     [Test]
-    public void TestConditionWithoutSourceIsManual()
+    public async Task TestConditionWithoutSourceIsManual()
     {
         const string Condition = "text.Length > 0";
         const string Description = "Hand made.";
@@ -115,7 +116,7 @@ internal sealed class ContractDeserializationTests
                                       NoThrow: false);
 
         using TestConversion Conversion = TestConversion.FromContractText(Json, ConverterOptions.Empty, SampleMembers.FooType, SampleMembers.BarUnknownMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
         string OutputText = Conversion.ReadOutputText();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
@@ -125,10 +126,10 @@ internal sealed class ContractDeserializationTests
     }
 
     [Test]
-    public void TestSourceWrittenAsName()
+    public async Task TestSourceWrittenAsName()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
         string OutputText = Conversion.ReadOutputText();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
@@ -137,7 +138,7 @@ internal sealed class ContractDeserializationTests
     }
 
     [Test]
-    public void TestUndefinedSourceInvalid()
+    public async Task TestUndefinedSourceInvalid()
     {
         Precondition Undefined = SampleMembers.NullPrecondition with { Source = (ConditionSource)7 };
         AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method(SampleMembers.MethodSignature, Undefined));
@@ -145,19 +146,19 @@ internal sealed class ContractDeserializationTests
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, SampleMembers.BarMethod);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo(["The code contract is not valid."]));
     }
 
     [Test]
-    public void TestJsonOptionsUsedForInputAndOutput()
+    public async Task TestJsonOptionsUsedForInputAndOutput()
     {
         JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
         ConverterOptions Options = new() { JsonOptions = JsonOptions };
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
         string OutputText = Conversion.ReadOutputText();
         AssemblyContract Output = Conversion.ReadOutput();
 
@@ -170,7 +171,7 @@ internal sealed class ContractDeserializationTests
     }
 
     [Test]
-    public void TestFailingReadConverter()
+    public async Task TestFailingReadConverter()
     {
         JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(new NotSupportedException("Read failure.")) } };
         ConverterOptions Options = new() { JsonOptions = JsonOptions };
@@ -178,40 +179,40 @@ internal sealed class ContractDeserializationTests
         using TestConversion Conversion = TestConversion.FromContractText(ContractBuilder.ToText(SampleMembers.FooContract()), Options, SampleMembers.FooType);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Has.One.Items.And.All.StartsWith("The code contract cannot be deserialized: Read failure."));
     }
 
     [Test]
-    public void TestOutOfMemoryDuringDeserialization()
+    public async Task TestOutOfMemoryDuringDeserialization()
     {
         JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(new InsufficientMemoryException()) } };
         ConverterOptions Options = new() { JsonOptions = JsonOptions };
 
         using TestConversion Conversion = TestConversion.FromContractText(ContractBuilder.ToText(SampleMembers.FooContract()), Options, SampleMembers.FooType);
 
-        Assert.That(Conversion.Convert, Throws.TypeOf<InsufficientMemoryException>());
+        await Assert.ThatAsync(() => Conversion.ConvertAsync(), Throws.TypeOf<InsufficientMemoryException>()).ConfigureAwait(false);
     }
 
     [Test]
-    public void TestFailingWriteConverter()
+    public async Task TestFailingWriteConverter()
     {
         JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(readException: null) } };
         ConverterOptions Options = new() { JsonOptions = JsonOptions };
 
         using TestConversion Conversion = TestConversion.FromContractText(ContractBuilder.ToText(SampleMembers.FooContract()), Options, SampleMembers.FooType);
 
-        Assert.That(Conversion.Convert, Throws.TypeOf<NotSupportedException>().With.Message.StartsWith("Write failure."));
+        await Assert.ThatAsync(() => Conversion.ConvertAsync(), Throws.TypeOf<NotSupportedException>().With.Message.StartsWith("Write failure.")).ConfigureAwait(false);
     }
 
     [Test]
-    public void TestJsonOptionsNotModified()
+    public async Task TestJsonOptionsNotModified()
     {
         JsonSerializerOptions JsonOptions = new();
         ConverterOptions Options = new() { JsonOptions = JsonOptions };
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -220,7 +221,7 @@ internal sealed class ContractDeserializationTests
     }
 
     [Test]
-    public void TestReadOnlyJsonOptions()
+    public async Task TestReadOnlyJsonOptions()
     {
         ConverterOptions Options = new() { JsonOptions = DataModelJsonContext.Default.Options };
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
@@ -228,7 +229,7 @@ internal sealed class ContractDeserializationTests
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
     }
 }

@@ -4,6 +4,7 @@ using System;
 using System.Buffers.Text;
 using System.IO;
 using System.Security.Cryptography;
+using System.Threading.Tasks;
 using CSharpV.Models;
 using NUnit.Framework;
 
@@ -22,14 +23,14 @@ internal sealed class EndToEndTests
     }
 
     [Test]
-    public void TestRealisticConversion()
+    public async Task TestRealisticConversion()
     {
         using MemoryStream ExpectedStream = TestDataLoader.Load(TestDataLoader.RealisticExpected);
         AssemblyContract Expected = ContractBuilder.FromStream(ExpectedStream);
 
         using TestConversion Conversion = CreateRealistic();
         string ExpectedHash = Base64Url.EncodeToString(SHA256.HashData(Conversion.DocumentationStream.ToArray()));
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
         AssemblyContract Output = Conversion.ReadOutput();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
@@ -42,7 +43,7 @@ internal sealed class EndToEndTests
     }
 
     [Test]
-    public void TestRealisticNonSeekableConversion()
+    public async Task TestRealisticNonSeekableConversion()
     {
         using MemoryStream ExpectedStream = TestDataLoader.Load(TestDataLoader.RealisticExpected);
         AssemblyContract Expected = ContractBuilder.FromStream(ExpectedStream);
@@ -52,7 +53,7 @@ internal sealed class EndToEndTests
         using TestConversion Conversion = TestConversion.FromStreams(new ChunkedStream(Documentation.ToArray(), chunkSize: 100),
                                                                      TestDataLoader.Load(TestDataLoader.RealisticContract),
                                                                      new ConverterOptions { Version = Version });
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
         AssemblyContract Output = Conversion.ReadOutput();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
@@ -62,7 +63,7 @@ internal sealed class EndToEndTests
     }
 
     [Test]
-    public void TestRealisticAlteredMethods()
+    public async Task TestRealisticAlteredMethods()
     {
         string[] Expected =
         [
@@ -83,7 +84,7 @@ internal sealed class EndToEndTests
         ];
 
         using TestConversion Conversion = CreateRealistic();
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -91,16 +92,16 @@ internal sealed class EndToEndTests
     }
 
     [Test]
-    public void TestRealisticSecondConversion()
+    public async Task TestRealisticSecondConversion()
     {
         using TestConversion First = CreateRealistic();
-        Assert.That(First.Convert(), Is.True);
+        Assert.That(await First.ConvertAsync().ConfigureAwait(false), Is.True);
         AssemblyContract FirstOutput = First.ReadOutput();
 
         using TestConversion Second = TestConversion.FromStreams(TestDataLoader.Load(TestDataLoader.RealisticDocumentation),
                                                                  ContractBuilder.ToStream(FirstOutput),
                                                                  new ConverterOptions { Version = Version, DisplayAlteredMethods = true });
-        bool IsSuccess = Second.Convert();
+        bool IsSuccess = await Second.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -109,7 +110,7 @@ internal sealed class EndToEndTests
     }
 
     [Test]
-    public void TestRealisticStats()
+    public async Task TestRealisticStats()
     {
         string[] Expected =
         [
@@ -121,16 +122,16 @@ internal sealed class EndToEndTests
         ];
 
         using TestConversion Conversion = CreateRealistic();
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.Clear();
 
-        Conversion.Converter.PrintStats();
+        await Conversion.Converter.PrintStatsAsync().ConfigureAwait(false);
 
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
     }
 
     [Test]
-    public void TestRealisticPatterns()
+    public async Task TestRealisticPatterns()
     {
         string[] Expected =
         [
@@ -143,10 +144,10 @@ internal sealed class EndToEndTests
         ];
 
         using TestConversion Conversion = CreateRealistic();
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.Clear();
 
-        Conversion.Converter.PrintPatterns(maxPatternToDisplay: 10);
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 10).ConfigureAwait(false);
 
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
     }

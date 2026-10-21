@@ -4,6 +4,8 @@ using System;
 using System.Buffers.Text;
 using System.IO;
 using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
 using CSharpV.Models;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
@@ -27,7 +29,7 @@ internal sealed class ConverterFactoryTests
     }
 
     [Test]
-    public void TestNonSeekableContractStream()
+    public async Task TestNonSeekableContractStream()
     {
         using MemoryStream Documentation = DocumentationBuilder.CreateStream();
         using MemoryStream Contract = ContractBuilder.ToStream(ContractBuilder.Assembly());
@@ -36,7 +38,7 @@ internal sealed class ConverterFactoryTests
 
         using Converter Instance = ConverterFactory.Create(Documentation, NonSeekableContract, ConverterOptions.Empty, Recorder.Callback);
 
-        Assert.That(Instance.Convert(), Is.True);
+        Assert.That(await Instance.ConvertAsync().ConfigureAwait(false), Is.True);
     }
 
     [Test]
@@ -78,14 +80,14 @@ internal sealed class ConverterFactoryTests
     {
         using MemoryStream Documentation = DocumentationBuilder.CreateStream();
         using MemoryStream Contract = ContractBuilder.ToStream(ContractBuilder.Assembly());
-        Action<LogLevel, string> NullCallback = Sample.CreateNull<Action<LogLevel, string>>();
+        Func<LogLevel, string, CancellationToken, Task> NullCallback = Sample.CreateNull<Func<LogLevel, string, CancellationToken, Task>>();
 
         Assert.That(() => ConverterFactory.Create(Documentation, Contract, ConverterOptions.Empty, NullCallback),
                     Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("messageCallback"));
     }
 
     [Test]
-    public void TestNonSeekableDocumentationStream()
+    public async Task TestNonSeekableDocumentationStream()
     {
         using MemoryStream Documentation = DocumentationBuilder.CreateStream(SampleMembers.FooType, SampleMembers.BarMethod);
         string ExpectedHash = Base64Url.EncodeToString(SHA256.HashData(Documentation.ToArray()));
@@ -94,7 +96,7 @@ internal sealed class ConverterFactoryTests
         using TestConversion Conversion = TestConversion.FromStreams(new NonSeekableStream(Documentation.ToArray()),
                                                                      ContractBuilder.ToStream(SampleMembers.FooContract()),
                                                                      ConverterOptions.Empty);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
         AssemblyContract Output = Conversion.ReadOutput();
 
         using IDisposable Scope = Assert.EnterMultipleScope();

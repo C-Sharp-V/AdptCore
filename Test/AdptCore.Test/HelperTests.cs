@@ -4,6 +4,8 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Xml.Linq;
 using CSharpV.Models;
 using Microsoft.Extensions.Logging;
@@ -42,30 +44,32 @@ internal sealed class HelperTests
     }
 
     [Test]
-    public void TestRecordingCallbackRecords()
+    public async Task TestRecordingCallbackRecords()
     {
         const string Text = "Message";
         const string ErrorText = "Error";
 
         RecordingCallback Recorder = new();
+        using CancellationTokenSource Source = new();
 
-        Recorder.Callback(LogLevel.Information, Text);
-        Recorder.Callback(LogLevel.Error, ErrorText);
+        await Recorder.Callback(LogLevel.Information, Text, CancellationToken.None).ConfigureAwait(false);
+        await Recorder.Callback(LogLevel.Error, ErrorText, Source.Token).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Recorder.MessageList, Is.EqualTo([new LogMessage(LogLevel.Information, Text), new LogMessage(LogLevel.Error, ErrorText)]));
         Assert.That(Recorder.InformationList, Is.EqualTo([Text]));
         Assert.That(Recorder.HasErrors, Is.True);
+        Assert.That(Recorder.ReceivedToken, Is.EqualTo(Source.Token));
     }
 
     [Test]
-    public void TestRecordingCallbackClear()
+    public async Task TestRecordingCallbackClear()
     {
         const string Text = "Message";
 
         RecordingCallback Recorder = new();
 
-        Recorder.Callback(LogLevel.Error, Text);
+        await Recorder.Callback(LogLevel.Error, Text, CancellationToken.None).ConfigureAwait(false);
         Recorder.Clear();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
@@ -74,30 +78,67 @@ internal sealed class HelperTests
     }
 
     [Test]
-    public void TestRecordingCallbackThrows()
+    public async Task TestRecordingCallbackThrows()
     {
         const string Text = "Message";
 
         RecordingCallback Recorder = new();
 
-        Recorder.Callback(LogLevel.Information, Text);
+        await Recorder.Callback(LogLevel.Information, Text, CancellationToken.None).ConfigureAwait(false);
         Recorder.IsThrowing = true;
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => Recorder.Callback(LogLevel.Information, Text), Throws.TypeOf<CallbackException>().With.Message.EqualTo($"Callback failed on: {Text}"));
+        Assert.That(() => { _ = Recorder.Callback(LogLevel.Information, Text, CancellationToken.None); }, Throws.TypeOf<CallbackException>().With.Message.EqualTo($"Callback failed on: {Text}"));
         Assert.That(Recorder.MessageList, Has.Count.EqualTo(2));
     }
 
     [Test]
-    public void TestRecordingCallbackThrowsOnError()
+    public void TestRecordingCallbackFaults()
+    {
+        const string Text = "Message";
+
+        RecordingCallback Recorder = new() { IsThrowing = true, IsFaulting = true };
+        Task Result = Recorder.Callback(LogLevel.Information, Text, CancellationToken.None);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.IsFaulted, Is.True);
+        Assert.That(Result.Exception?.InnerException, Is.TypeOf<CallbackException>().With.Message.EqualTo($"Callback failed on: {Text}"));
+    }
+
+    [Test]
+    public async Task TestRecordingCallbackThrowsOnError()
     {
         const string Text = "Message";
 
         RecordingCallback Recorder = new() { IsThrowingOnError = true };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => Recorder.Callback(LogLevel.Information, Text), Throws.Nothing);
-        Assert.That(() => Recorder.Callback(LogLevel.Error, Text), Throws.TypeOf<CallbackException>().With.Message.EqualTo($"Callback failed on: {Text}"));
+        await Assert.ThatAsync(() => Recorder.Callback(LogLevel.Information, Text, CancellationToken.None), Throws.Nothing).ConfigureAwait(false);
+        Assert.That(() => { _ = Recorder.Callback(LogLevel.Error, Text, CancellationToken.None); }, Throws.TypeOf<CallbackException>().With.Message.EqualTo($"Callback failed on: {Text}"));
+    }
+
+    [Test]
+    public async Task TestRecordingCallbackCancels()
+    {
+        const string Text = "Message";
+
+        using CancellationTokenSource Source = new();
+        RecordingCallback Recorder = new() { SourceToCancel = Source };
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        await Assert.ThatAsync(() => Recorder.Callback(LogLevel.Information, Text, Source.Token), Throws.Nothing).ConfigureAwait(false);
+        Assert.That(Source.IsCancellationRequested, Is.True);
+    }
+
+    [Test]
+    public async Task TestRecordingCallbackCancelsAndChecks()
+    {
+        const string Text = "Message";
+
+        using CancellationTokenSource Source = new();
+        RecordingCallback Recorder = new() { SourceToCancel = Source, IsCheckingCancellation = true };
+
+        await Assert.ThatAsync(() => Recorder.Callback(LogLevel.Information, Text, Source.Token), Throws.InstanceOf<OperationCanceledException>()).ConfigureAwait(false);
     }
 
     [Test]

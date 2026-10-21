@@ -2,6 +2,7 @@ namespace CSharpV.Adpt.Core.Test;
 
 using System;
 using System.Collections.Immutable;
+using System.Threading.Tasks;
 using CSharpV.Models;
 using NUnit.Framework;
 using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
@@ -13,45 +14,45 @@ internal sealed class PostconditionMergeTests
     private const string Description = "The result is not empty.";
 
     [Test]
-    public void TestDeclaredPostconditionAdded()
-        => Assert.That(MergeBar(BarWithPostcondition()), Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
+    public async Task TestDeclaredPostconditionAdded()
+        => Assert.That(await MergeBarAsync(BarWithPostcondition()).ConfigureAwait(false), Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
 
     [Test]
-    public void TestManualPostconditionKept()
+    public async Task TestManualPostconditionKept()
     {
         Postcondition HandMade = ContractBuilder.ManualPostcondition("Result is not null", "Hand made.");
 
-        Assert.That(MergeBar(BarWithPostcondition(), HandMade), Is.EqualTo([HandMade, ContractBuilder.DeclaredPostcondition(Condition, Description)]));
+        Assert.That(await MergeBarAsync(BarWithPostcondition(), HandMade).ConfigureAwait(false), Is.EqualTo([HandMade, ContractBuilder.DeclaredPostcondition(Condition, Description)]));
     }
 
     [TestCase(ConditionSource.Declared)]
     [TestCase(ConditionSource.Inferred)]
-    public void TestGeneratedPostconditionRemoved(ConditionSource source)
+    public async Task TestGeneratedPostconditionRemoved(ConditionSource source)
     {
         Postcondition Generated = new("Result is not null", "Generated.", source);
 
-        Assert.That(MergeBar(SampleMembers.BarMethod, Generated), Is.Empty);
+        Assert.That(await MergeBarAsync(SampleMembers.BarMethod, Generated).ConfigureAwait(false), Is.Empty);
     }
 
     [Test]
-    public void TestExactCopyReplaced()
+    public async Task TestExactCopyReplaced()
     {
         Postcondition Copy = ContractBuilder.ManualPostcondition(Condition, Description);
 
-        Assert.That(MergeBar(BarWithPostcondition(), Copy), Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
+        Assert.That(await MergeBarAsync(BarWithPostcondition(), Copy).ConfigureAwait(false), Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
     }
 
     [TestCase("Result.Length >= 0", Description)]
     [TestCase(Condition, "Other description.")]
-    public void TestCopyMatchesConditionAndDescription(string condition, string description)
+    public async Task TestCopyMatchesConditionAndDescription(string condition, string description)
     {
         Postcondition HandMade = ContractBuilder.ManualPostcondition(condition, description);
 
-        Assert.That(MergeBar(BarWithPostcondition(), HandMade), Is.EqualTo([HandMade, ContractBuilder.DeclaredPostcondition(Condition, Description)]));
+        Assert.That(await MergeBarAsync(BarWithPostcondition(), HandMade).ConfigureAwait(false), Is.EqualTo([HandMade, ContractBuilder.DeclaredPostcondition(Condition, Description)]));
     }
 
     [Test]
-    public void TestPostconditionsNotSorted()
+    public async Task TestPostconditionsNotSorted()
     {
         const string FirstCondition = "Result is not null";
         const string SecondCondition = "Result.Length > 0";
@@ -59,12 +60,12 @@ internal sealed class PostconditionMergeTests
         Postcondition HandMade = ContractBuilder.ManualPostcondition("Result.Length < 100", string.Empty);
         string Method = MethodMember(SampleMembers.MethodFullName, PostconditionTag(FirstCondition, "Z."), PostconditionTag(SecondCondition, string.Empty));
 
-        Assert.That(MergeBar(Method, HandMade),
+        Assert.That(await MergeBarAsync(Method, HandMade).ConfigureAwait(false),
                     Is.EqualTo([HandMade, ContractBuilder.DeclaredPostcondition(FirstCondition, "Z."), ContractBuilder.DeclaredPostcondition(SecondCondition, string.Empty)]));
     }
 
     [Test]
-    public void TestPreconditionsAndPostconditionsMerged()
+    public async Task TestPreconditionsAndPostconditionsMerged()
     {
         string Method = MethodMember(SampleMembers.MethodFullName,
                                      Param(SampleMembers.ParamName),
@@ -79,7 +80,7 @@ internal sealed class PostconditionMergeTests
         AssemblyContract Expected = SampleMembers.FooContract(Bar);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -87,7 +88,7 @@ internal sealed class PostconditionMergeTests
     }
 
     [Test]
-    public void TestMethodWithOnlyPostconditionAdded()
+    public async Task TestMethodWithOnlyPostconditionAdded()
     {
         MethodContract Bar = new(SampleMembers.MethodSignature,
                                  InheritDoc: null,
@@ -98,7 +99,7 @@ internal sealed class PostconditionMergeTests
         AssemblyContract Expected = SampleMembers.FooContract(Bar);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, BarWithPostcondition());
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -108,12 +109,12 @@ internal sealed class PostconditionMergeTests
     private static string BarWithPostcondition()
         => MethodMember(SampleMembers.MethodFullName, PostconditionTag(Condition, Description));
 
-    private static ImmutableArray<Postcondition> MergeBar(string method, params ImmutableArray<Postcondition> existing)
+    private static async Task<ImmutableArray<Postcondition>> MergeBarAsync(string method, params ImmutableArray<Postcondition> existing)
     {
         MethodContract Bar = new(SampleMembers.MethodSignature, InheritDoc: null, Preconditions: [], existing, Exceptions: [], NoThrow: false);
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(Bar), SampleMembers.FooType, method);
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
 
         return Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Postconditions;
     }

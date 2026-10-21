@@ -1,6 +1,7 @@
 namespace CSharpV.Adpt.Core.Test;
 
 using System;
+using System.Threading.Tasks;
 using CSharpV.Models;
 using NUnit.Framework;
 using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
@@ -22,7 +23,7 @@ internal sealed class ExplicitImplementationNameTests
               "Ns#IFoo{System#String}#Bar(System.String@,System.Int32@)")]
     [TestCase("Ns#IFoo{System#String@System#Int32}#Bar(System.Collections.Generic.Dictionary{System.String,System.Int32}@)",
               "Ns#IFoo{System#String,System#Int32}#Bar(System.Collections.Generic.Dictionary{System.String,System.Int32}@)")]
-    public void TestMethodNameNormalized(string writtenSignature, string normalizedSignature)
+    public async Task TestMethodNameNormalized(string writtenSignature, string normalizedSignature)
     {
         string Method = MethodMember(Escape($"{SampleMembers.TypeFullName}.{writtenSignature}"),
                                      Param(SampleMembers.ParamName),
@@ -30,7 +31,7 @@ internal sealed class ExplicitImplementationNameTests
         AssemblyContract Expected = SampleMembers.FooContract(ContractBuilder.Method(normalizedSignature, SampleMembers.NullPrecondition));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -40,7 +41,7 @@ internal sealed class ExplicitImplementationNameTests
 
     [TestCase("Ns#IFoo<System#String@System#Int32>#Bar(System.String)", "Ns#IFoo{System#String,System#Int32}#Bar(System.String)")]
     [TestCase("Ns#IFoo<System#String>#Dispose", "Ns#IFoo{System#String}#Dispose")]
-    public void TestSameContractAsCompilerForm(string writtenSignature, string compilerSignature)
+    public async Task TestSameContractAsCompilerForm(string writtenSignature, string compilerSignature)
     {
         string WrittenMethod = MethodMember(Escape($"{SampleMembers.TypeFullName}.{writtenSignature}"),
                                             Param(SampleMembers.ParamName),
@@ -51,8 +52,8 @@ internal sealed class ExplicitImplementationNameTests
 
         using TestConversion WrittenConversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, WrittenMethod);
         using TestConversion CompilerConversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, CompilerMethod);
-        bool IsWrittenSuccess = WrittenConversion.Convert();
-        bool IsCompilerSuccess = CompilerConversion.Convert();
+        bool IsWrittenSuccess = await WrittenConversion.ConvertAsync().ConfigureAwait(false);
+        bool IsCompilerSuccess = await CompilerConversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsWrittenSuccess, Is.True);
@@ -62,7 +63,7 @@ internal sealed class ExplicitImplementationNameTests
     }
 
     [Test]
-    public void TestExistingContractMatched()
+    public async Task TestExistingContractMatched()
     {
         const string WrittenSignature = "Ns#IFoo<System#String@System#Int32>#Bar(System.String)";
         const string NormalizedSignature = "Ns#IFoo{System#String,System#Int32}#Bar(System.String)";
@@ -72,7 +73,7 @@ internal sealed class ExplicitImplementationNameTests
         string Method = MethodMember(Escape($"{SampleMembers.TypeFullName}.{WrittenSignature}"), Param(SampleMembers.ParamName));
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -80,7 +81,7 @@ internal sealed class ExplicitImplementationNameTests
     }
 
     [Test]
-    public void TestAlteredMethodMessageNormalized()
+    public async Task TestAlteredMethodMessageNormalized()
     {
         const string WrittenSignature = "Ns#IFoo<System#String>#Bar(System.String)";
         const string NormalizedSignature = "Ns#IFoo{System#String}#Bar(System.String)";
@@ -91,7 +92,7 @@ internal sealed class ExplicitImplementationNameTests
                                      ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -104,13 +105,13 @@ internal sealed class ExplicitImplementationNameTests
     [TestCase("IFoo<System.String>.Bar(System.String)")]
     [TestCase("Bar@(System.String)")]
     [TestCase("<Clone>$")]
-    public void TestStillUnsupportedAfterNormalization(string writtenSignature)
+    public async Task TestStillUnsupportedAfterNormalization(string writtenSignature)
     {
         string FullName = $"{SampleMembers.TypeFullName}.{writtenSignature}";
         string Method = MethodMember(Escape(FullName), Param(SampleMembers.ParamName), ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -122,14 +123,14 @@ internal sealed class ExplicitImplementationNameTests
     [TestCase("Ns#IFoo<System#String@System#Int32>#Bar(System.String)", "Ns#IFoo{System#String,System#Int32}#Bar(System.String)")]
     [TestCase("Ns#IFoo<Ns#IPair<System#String@System#Int32>>#Bar(System.String@)", "Ns#IFoo{Ns#IPair{System#String,System#Int32}}#Bar(System.String@)")]
     [TestCase("Ns#IFoo<System#String>#Dispose", "Ns#IFoo{System#String}#Dispose")]
-    public void TestInheritDocCrefNormalized(string writtenSignature, string normalizedSignature)
+    public async Task TestInheritDocCrefNormalized(string writtenSignature, string normalizedSignature)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(Escape($"M:Ns.Base.{writtenSignature}")));
         MethodContract Inherited = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMethodName("Ns", "Base", normalizedSignature));
         AssemblyContract Expected = SampleMembers.FooContract(Inherited);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -138,14 +139,14 @@ internal sealed class ExplicitImplementationNameTests
 
     [TestCase("M:Ns.Base.Ns#IFoo<System#String{}>#Bar(System.String)")]
     [TestCase("M:Ns.Base.<Clone>$")]
-    public void TestInheritDocCrefStillInvalidAfterNormalization(string cref)
+    public async Task TestInheritDocCrefStillInvalidAfterNormalization(string cref)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(Escape(cref)));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <inheritdoc> cref '{cref}' in '{SampleMembers.MethodFullName}'."]));
     }
 

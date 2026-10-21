@@ -1,6 +1,7 @@
 namespace CSharpV.Adpt.Core.Test;
 
 using System;
+using System.Threading.Tasks;
 using CSharpV.Models;
 using NUnit.Framework;
 
@@ -13,7 +14,7 @@ internal sealed class ExtensionEndToEndTests
     private const string TypeFullName = $"{Namespace}.{TypeName}";
 
     [Test]
-    public void TestExtensionsConversion()
+    public async Task TestExtensionsConversion()
     {
         const string PadSignature = "Pad(System.String)";
         const string TextNull = """<paramref name="text" /> is <see langword="null" />.""";
@@ -41,7 +42,7 @@ internal sealed class ExtensionEndToEndTests
         AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(Namespace, Type));
 
         using TestConversion Conversion = CreateExtensions();
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
         AssemblyContract Output = Conversion.ReadOutput();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
@@ -52,7 +53,7 @@ internal sealed class ExtensionEndToEndTests
     }
 
     [Test]
-    public void TestExtensionsAlteredMethods()
+    public async Task TestExtensionsAlteredMethods()
     {
         string[] Expected =
         [
@@ -66,7 +67,7 @@ internal sealed class ExtensionEndToEndTests
         ];
 
         using TestConversion Conversion = CreateExtensions();
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -74,7 +75,7 @@ internal sealed class ExtensionEndToEndTests
     }
 
     [Test]
-    public void TestExtensionsStats()
+    public async Task TestExtensionsStats()
     {
         string[] Expected =
         [
@@ -86,16 +87,16 @@ internal sealed class ExtensionEndToEndTests
         ];
 
         using TestConversion Conversion = CreateExtensions();
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.Clear();
 
-        Conversion.Converter.PrintStats();
+        await Conversion.Converter.PrintStatsAsync().ConfigureAwait(false);
 
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
     }
 
     [Test]
-    public void TestExtensionsPatterns()
+    public async Task TestExtensionsPatterns()
     {
         string[] Expected =
         [
@@ -106,10 +107,10 @@ internal sealed class ExtensionEndToEndTests
         ];
 
         using TestConversion Conversion = CreateExtensions();
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.Clear();
 
-        Conversion.Converter.PrintPatterns(maxPatternToDisplay: 10);
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 10).ConfigureAwait(false);
 
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
     }

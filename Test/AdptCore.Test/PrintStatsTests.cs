@@ -1,5 +1,6 @@
 namespace CSharpV.Adpt.Core.Test;
 
+using System.Threading.Tasks;
 using NUnit.Framework;
 using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
 
@@ -9,15 +10,15 @@ internal sealed class PrintStatsTests
     private const string NegativeDescription = """<paramref name="text" /> is negative or zero.""";
 
     [Test]
-    public void TestNotConverted()
+    public async Task TestNotConverted()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly());
 
-        Assert.That(Conversion.Converter.PrintStats, Throws.InvalidOperationException.With.Message.EqualTo("The conversion has not been performed successfully."));
+        await Assert.ThatAsync(() => Conversion.Converter.PrintStatsAsync(), Throws.InvalidOperationException.With.Message.EqualTo("The conversion has not been performed successfully.")).ConfigureAwait(false);
     }
 
     [Test]
-    public void TestMessages()
+    public async Task TestMessages()
     {
         string[] Expected =
         [
@@ -35,16 +36,16 @@ internal sealed class PrintStatsTests
                                                                 SampleMembers.TextMethod("Bar3", SampleMembers.UnknownDescription),
                                                                 MethodMember("Ns.Foo.Bar4(System.String)", InheritDocTag("M:Ns.IBase.Bar4(System.String)")),
                                                                 SampleMembers.TextMethod("Bar5"));
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.Clear();
 
-        Conversion.Converter.PrintStats();
+        await Conversion.Converter.PrintStatsAsync().ConfigureAwait(false);
 
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
     }
 
     [Test]
-    public void TestNonMethodInheritDocNotCounted()
+    public async Task TestNonMethodInheritDocNotCounted()
     {
         string[] Expected =
         [
@@ -59,16 +60,16 @@ internal sealed class PrintStatsTests
                                                                 SampleMembers.FooType,
                                                                 MethodMember("Ns.Foo.GetText", InheritDocTag("P:Ns.Foo.Text")),
                                                                 SampleMembers.BarMethod);
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.Clear();
 
-        Conversion.Converter.PrintStats();
+        await Conversion.Converter.PrintStatsAsync().ConfigureAwait(false);
 
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
     }
 
     [Test]
-    public void TestUnsupportedSignatureNotCounted()
+    public async Task TestUnsupportedSignatureNotCounted()
     {
         string[] Expected =
         [
@@ -83,16 +84,16 @@ internal sealed class PrintStatsTests
                                                                 SampleMembers.FooType,
                                                                 MethodMember("Ns.Foo.Bar1()", Param(SampleMembers.ParamName), ExceptionTag(ArgumentCref, SampleMembers.UnknownDescription)),
                                                                 SampleMembers.BarMethod);
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.Clear();
 
-        Conversion.Converter.PrintStats();
+        await Conversion.Converter.PrintStatsAsync().ConfigureAwait(false);
 
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
     }
 
     [Test]
-    public void TestEmptyDocumentation()
+    public async Task TestEmptyDocumentation()
     {
         string[] Expected =
         [
@@ -104,22 +105,22 @@ internal sealed class PrintStatsTests
         ];
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly());
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.Clear();
 
-        Conversion.Converter.PrintStats();
-        Conversion.Converter.PrintStats();
+        await Conversion.Converter.PrintStatsAsync().ConfigureAwait(false);
+        await Conversion.Converter.PrintStatsAsync().ConfigureAwait(false);
 
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([.. Expected, .. Expected]));
     }
 
     [Test]
-    public void TestCallbackThrows()
+    public async Task TestCallbackThrows()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly());
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.IsThrowing = true;
 
-        Assert.That(Conversion.Converter.PrintStats, Throws.TypeOf<CallbackException>().With.Message.EqualTo("Callback failed on: Number of methods: 0."));
+        await Assert.ThatAsync(() => Conversion.Converter.PrintStatsAsync(), Throws.TypeOf<CallbackException>().With.Message.EqualTo("Callback failed on: Number of methods: 0.")).ConfigureAwait(false);
     }
 }

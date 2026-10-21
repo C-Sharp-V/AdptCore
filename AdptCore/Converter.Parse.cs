@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Linq;
 using CSharpV.Models;
@@ -15,35 +17,46 @@ using Microsoft.Extensions.Logging;
 /// </content>
 public sealed partial class Converter
 {
-    private bool ParseDocumentationOrReport(ConversionState state, Stream documentation)
+    private async Task<bool> ParseDocumentationOrReportAsync(ConversionState state, Stream documentation, CancellationToken cancellationToken)
     {
+        Task<bool> Parsing = ParseDocumentationAsync(state, documentation, cancellationToken);
+
         try
         {
-            return ParseDocumentation(state, documentation);
+            return await Parsing.ConfigureAwait(false);
         }
-        catch (Exception args)
+        catch (Exception args) when (!IsCancellation(args, cancellationToken))
         {
-            // An exception thrown by the callback here is discarded by TryNotify: the original exception is the one rethrown.
-            _ = TryNotify(LogLevel.Error, $"The documentation cannot be read: {args.Message}");
-            throw;
+            _ = ReportError($"The documentation cannot be read: {args.Message}");
         }
+
+        // A failure of the callback here is discarded: the original exception is the one rethrown, by awaiting the faulted task again.
+        _ = await SendQueuedMessagesAsync(cancellationToken).ConfigureAwait(false);
+        return await Parsing.ConfigureAwait(false);
     }
 
-    private bool ParseDocumentation(ConversionState state, Stream documentation)
+    private async Task<bool> ParseDocumentationAsync(ConversionState state, Stream documentation, CancellationToken cancellationToken)
     {
         using XmlReader Reader = XmlReader.Create(documentation, ReaderSettings);
         bool IsSuccess = true;
 
-        _ = Reader.Read();
+        _ = await Reader.ReadAsync().ConfigureAwait(false);
 
         while (IsSuccess && !Reader.EOF)
         {
             if (IsElement(Reader, AssemblyElementName))
-                IsSuccess = ParseAssembly(state, ReadElement(Reader));
+            {
+                XElement Assembly = await ReadElementAsync(Reader, cancellationToken).ConfigureAwait(false);
+                IsSuccess = await CompleteStepAsync(ParseAssembly(state, Assembly), cancellationToken).ConfigureAwait(false);
+            }
             else if (IsElement(Reader, MembersElementName))
-                IsSuccess = ParseMembers(state, Reader);
+            {
+                IsSuccess = await ParseMembersAsync(state, Reader, cancellationToken).ConfigureAwait(false);
+            }
             else
-                _ = Reader.Read();
+            {
+                _ = await Reader.ReadAsync().ConfigureAwait(false);
+            }
         }
 
         return IsSuccess;
@@ -53,18 +66,18 @@ public sealed partial class Converter
         => reader.NodeType == XmlNodeType.Element && reader.Name == name;
 
     // Reads the element the reader is on, and moves the reader to the node that follows it.
-    private static XElement ReadElement(XmlReader reader)
+    private static async Task<XElement> ReadElementAsync(XmlReader reader, CancellationToken cancellationToken)
     {
-        XElement Element = LoadSubtree(reader);
+        XElement Element = await LoadSubtreeAsync(reader, cancellationToken).ConfigureAwait(false);
 
-        _ = reader.Read();
+        _ = await reader.ReadAsync().ConfigureAwait(false);
         return Element;
     }
 
-    private static XElement LoadSubtree(XmlReader reader)
+    private static async Task<XElement> LoadSubtreeAsync(XmlReader reader, CancellationToken cancellationToken)
     {
         using XmlReader Subtree = reader.ReadSubtree();
-        return XElement.Load(Subtree);
+        return await XElement.LoadAsync(Subtree, LoadOptions.None, cancellationToken).ConfigureAwait(false);
     }
 
     private bool ParseAssembly(ConversionState state, XElement assembly)
@@ -78,27 +91,34 @@ public sealed partial class Converter
         return true;
     }
 
-    private bool ParseMembers(ConversionState state, XmlReader reader)
+    private async Task<bool> ParseMembersAsync(ConversionState state, XmlReader reader, CancellationToken cancellationToken)
     {
         if (reader.IsEmptyElement)
         {
-            _ = reader.Read();
+            _ = await reader.ReadAsync().ConfigureAwait(false);
             return true;
         }
 
         bool IsSuccess = true;
 
-        _ = reader.Read();
+        _ = await reader.ReadAsync().ConfigureAwait(false);
 
         // Every child element is read or skipped whole, so the only end element the loop meets is the one of <members>.
         while (IsSuccess && !reader.EOF && reader.NodeType != XmlNodeType.EndElement)
         {
             if (IsElement(reader, MemberElementName))
-                IsSuccess = ParseMember(state, ReadElement(reader));
+            {
+                XElement Member = await ReadElementAsync(reader, cancellationToken).ConfigureAwait(false);
+                IsSuccess = await CompleteStepAsync(ParseMember(state, Member), cancellationToken).ConfigureAwait(false);
+            }
             else if (reader.NodeType == XmlNodeType.Element)
-                reader.Skip();
+            {
+                await reader.SkipAsync().ConfigureAwait(false);
+            }
             else
-                _ = reader.Read();
+            {
+                _ = await reader.ReadAsync().ConfigureAwait(false);
+            }
         }
 
         return IsSuccess;
@@ -154,7 +174,7 @@ public sealed partial class Converter
 
         // A documentation file may contain names that no data model can represent without being invalid: the other methods are still converted.
         if (!TryParseSignature(Signature, state.TypeParameterCount, out int ParameterCount))
-            return TryNotify(LogLevel.Warning, $"Unsupported method signature in '{methodFullName}', the method is skipped.");
+            return QueueMessage(LogLevel.Warning, $"Unsupported method signature in '{methodFullName}', the method is skipped.");
 
         if (!TryParseMethodContent(methodFullName, member, state.CurrentTypeFullName, isExtensionCrefAllowed: true, out DocumentedMethod Method))
             return false;
@@ -458,5 +478,5 @@ public sealed partial class Converter
     private const string ArgumentOutOfRangeExceptionName = "ArgumentOutOfRangeException";
     private const string ArgumentExceptionName = "ArgumentException";
 
-    private static readonly XmlReaderSettings ReaderSettings = new() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+    private static readonly XmlReaderSettings ReaderSettings = new() { Async = true, DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
 }

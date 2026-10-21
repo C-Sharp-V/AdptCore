@@ -1,6 +1,7 @@
 namespace CSharpV.Adpt.Core.Test;
 
 using System;
+using System.Threading.Tasks;
 using CSharpV.Models;
 using NUnit.Framework;
 using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
@@ -14,12 +15,12 @@ internal sealed class MemberParsingTests
     [TestCase("""<member name="T:"/>""", "T:")]
     [TestCase("""<member name="TxNs.Foo"/>""", "TxNs.Foo")]
     [TestCase("""<member name="MxNs.Foo.Bar"/>""", "MxNs.Foo.Bar")]
-    public void TestInvalidMemberName(string member, string name)
+    public async Task TestInvalidMemberName(string member, string name)
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), member);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid member name '{name}'."]));
     }
 
@@ -29,12 +30,12 @@ internal sealed class MemberParsingTests
     [TestCase("""<member name="N:Ns"/>""")]
     [TestCase("""<member name="P:x"/>""")]
     [TestCase("""<member name="!:Anything at all"/>""")]
-    public void TestIgnoredMember(string member)
+    public async Task TestIgnoredMember(string member)
     {
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(), member, SampleMembers.FooType, member, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -42,7 +43,7 @@ internal sealed class MemberParsingTests
     }
 
     [Test]
-    public void TestOtherChildrenIgnored()
+    public async Task TestOtherChildrenIgnored()
     {
         const string Returns = "<returns>Something.</returns>";
         const string Remarks = "<remarks>Remarks.</remarks>";
@@ -57,7 +58,7 @@ internal sealed class MemberParsingTests
                                      ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(), SampleMembers.FooType, Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);

@@ -1,8 +1,9 @@
 namespace CSharpV.Adpt.Core.Test;
 
 using System.IO;
+using System.Threading;
 
-internal sealed class OverridingHashingStream(Stream inner) : HashingStream(inner)
+internal sealed class OverridingHashingStream(Stream inner) : HashingStream(inner, CancellationToken.None)
 {
     public bool IsCallingBase { get; init; }
 

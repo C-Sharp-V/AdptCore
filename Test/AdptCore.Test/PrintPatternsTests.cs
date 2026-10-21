@@ -1,6 +1,7 @@
 namespace CSharpV.Adpt.Core.Test;
 
 using System;
+using System.Threading.Tasks;
 using NUnit.Framework;
 
 [TestFixture]
@@ -13,69 +14,69 @@ internal sealed class PrintPatternsTests
     private const string BadMessage = """Pattern '<paramref name="|P1|"/> is bad.' found 1 time(s).""";
 
     [Test]
-    public void TestNotConverted()
+    public async Task TestNotConverted()
     {
         using TestConversion Conversion = CreateConversion();
 
-        Assert.That(() => Conversion.Converter.PrintPatterns(maxPatternToDisplay: 1),
-                    Throws.InvalidOperationException.With.Message.EqualTo("The conversion has not been performed successfully."));
+        await Assert.ThatAsync(() => Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 1),
+                               Throws.InvalidOperationException.With.Message.EqualTo("The conversion has not been performed successfully.")).ConfigureAwait(false);
     }
 
     [Test]
-    public void TestNegativeMax()
+    public async Task TestNegativeMax()
     {
         using TestConversion Conversion = CreateConversion();
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
 
-        Assert.That(() => Conversion.Converter.PrintPatterns(maxPatternToDisplay: -1),
-                    Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("maxPatternToDisplay"));
+        await Assert.ThatAsync(() => Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: -1),
+                               Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentOutOfRangeException.ParamName)).EqualTo("maxPatternToDisplay")).ConfigureAwait(false);
     }
 
     [Test]
-    public void TestNegativeMaxCheckedBeforeState()
+    public async Task TestNegativeMaxCheckedBeforeState()
     {
         using TestConversion Conversion = CreateConversion();
 
-        Assert.That(() => Conversion.Converter.PrintPatterns(maxPatternToDisplay: -1), Throws.TypeOf<ArgumentOutOfRangeException>());
+        await Assert.ThatAsync(() => Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: -1), Throws.TypeOf<ArgumentOutOfRangeException>()).ConfigureAwait(false);
     }
 
     [Test]
-    public void TestOrder()
-        => Assert.That(Print(maxPatternToDisplay: 10), Is.EqualTo([UnknownMessage, WrongMessage, BadMessage]));
+    public async Task TestOrder()
+        => Assert.That(await PrintAsync(maxPatternToDisplay: 10).ConfigureAwait(false), Is.EqualTo([UnknownMessage, WrongMessage, BadMessage]));
 
     [TestCase(0)]
     [TestCase(1)]
     [TestCase(2)]
     [TestCase(3)]
-    public void TestClip(int maxPatternToDisplay)
+    public async Task TestClip(int maxPatternToDisplay)
     {
         string[] AllMessages = [UnknownMessage, WrongMessage, BadMessage];
 
-        Assert.That(Print(maxPatternToDisplay), Is.EqualTo(AllMessages[..maxPatternToDisplay]));
+        Assert.That(await PrintAsync(maxPatternToDisplay).ConfigureAwait(false), Is.EqualTo(AllMessages[..maxPatternToDisplay]));
     }
 
     [Test]
-    public void TestPrintTwice()
+    public async Task TestPrintTwice()
     {
         using TestConversion Conversion = CreateConversion();
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.Clear();
 
-        Conversion.Converter.PrintPatterns(maxPatternToDisplay: 1);
-        Conversion.Converter.PrintPatterns(maxPatternToDisplay: 1);
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 1).ConfigureAwait(false);
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 1).ConfigureAwait(false);
 
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([UnknownMessage, UnknownMessage]));
     }
 
     [Test]
-    public void TestCallbackThrows()
+    public async Task TestCallbackThrows()
     {
         using TestConversion Conversion = CreateConversion();
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.IsThrowing = true;
 
-        Assert.That(() => Conversion.Converter.PrintPatterns(maxPatternToDisplay: 1),
-                    Throws.TypeOf<CallbackException>().With.Message.EqualTo($"Callback failed on: {UnknownMessage}"));
+        await Assert.ThatAsync(() => Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 1),
+                               Throws.TypeOf<CallbackException>().With.Message.EqualTo($"Callback failed on: {UnknownMessage}")).ConfigureAwait(false);
     }
 
     private static TestConversion CreateConversion()
@@ -85,13 +86,13 @@ internal sealed class PrintPatternsTests
                                  SampleMembers.TextMethod("Bar2", SampleMembers.UnknownDescription, Wrong),
                                  SampleMembers.TextMethod("Bar3", Bad));
 
-    private static string[] Print(int maxPatternToDisplay)
+    private static async Task<string[]> PrintAsync(int maxPatternToDisplay)
     {
         using TestConversion Conversion = CreateConversion();
-        Assert.That(Conversion.Convert(), Is.True);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
         Conversion.Recorder.Clear();
 
-        Conversion.Converter.PrintPatterns(maxPatternToDisplay);
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay).ConfigureAwait(false);
 
         return [.. Conversion.Recorder.InformationList];
     }

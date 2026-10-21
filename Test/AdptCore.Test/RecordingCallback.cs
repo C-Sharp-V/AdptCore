@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 
 internal sealed class RecordingCallback
@@ -15,7 +16,15 @@ internal sealed class RecordingCallback
 
     public bool IsThrowingOnError { get; set; }
 
-    public Action<LogLevel, string> Callback => Record;
+    public bool IsFaulting { get; set; }
+
+    public CancellationTokenSource? SourceToCancel { get; set; }
+
+    public bool IsCheckingCancellation { get; set; }
+
+    public CancellationToken ReceivedToken { get; private set; }
+
+    public Func<LogLevel, string, CancellationToken, Task> Callback => RecordAsync;
 
     public IReadOnlyList<LogMessage> MessageList
     {
@@ -41,13 +50,32 @@ internal sealed class RecordingCallback
             Messages.Clear();
     }
 
-    private void Record(LogLevel level, string message)
+    private Task RecordAsync(LogLevel level, string message, CancellationToken cancellationToken)
     {
         lock (MessageLock)
+        {
             Messages.Add(new LogMessage(level, message));
+            ReceivedToken = cancellationToken;
+        }
+
+        if (SourceToCancel is CancellationTokenSource Source)
+            return CancelAndCheckAsync(Source, cancellationToken);
 
         if ((IsThrowing && !TryDelayThrowing()) || (IsThrowingOnError && level == LogLevel.Error))
-            throw new CallbackException($"Callback failed on: {message}");
+        {
+            CallbackException Failure = new($"Callback failed on: {message}");
+            return IsFaulting ? Task.FromException(Failure) : throw Failure;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task CancelAndCheckAsync(CancellationTokenSource source, CancellationToken cancellationToken)
+    {
+        await source.CancelAsync().ConfigureAwait(false);
+
+        if (IsCheckingCancellation)
+            cancellationToken.ThrowIfCancellationRequested();
     }
 
     private bool TryDelayThrowing()

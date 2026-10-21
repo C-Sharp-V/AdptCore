@@ -1,6 +1,7 @@
 namespace CSharpV.Adpt.Core.Test;
 
 using System;
+using System.Threading.Tasks;
 using System.Xml;
 using CSharpV.Models;
 using NUnit.Framework;
@@ -10,10 +11,10 @@ using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
 internal sealed class AssemblyParsingTests
 {
     [Test]
-    public void TestAssemblyNameOverwritten()
+    public async Task TestAssemblyNameOverwritten()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly());
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -21,10 +22,10 @@ internal sealed class AssemblyParsingTests
     }
 
     [Test]
-    public void TestNoAssembly()
+    public async Task TestNoAssembly()
     {
         using TestConversion Conversion = TestConversion.FromDocument(BuildWithAssembly(string.Empty), ContractBuilder.Assembly());
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -36,20 +37,20 @@ internal sealed class AssemblyParsingTests
     [TestCase("<assembly><name><b>Name</b></name></assembly>")]
     [TestCase("<assembly><name></name></assembly>")]
     [TestCase("<assembly><name/></assembly>")]
-    public void TestInvalidAssembly(string assembly)
+    public async Task TestInvalidAssembly(string assembly)
     {
         using TestConversion Conversion = TestConversion.FromDocument(BuildWithAssembly(assembly), ContractBuilder.Assembly());
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo(["The <assembly> element must contain exactly one <name> element, with a name and no child element."]));
     }
 
     [Test]
-    public void TestNoMembers()
+    public async Task TestNoMembers()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly());
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -57,12 +58,12 @@ internal sealed class AssemblyParsingTests
     }
 
     [Test]
-    public void TestEmptyMembersElement()
+    public async Task TestEmptyMembersElement()
     {
         const string Document = $"<doc>{DefaultAssembly}<members/></doc>";
 
         using TestConversion Conversion = TestConversion.FromDocument(Document, ContractBuilder.Assembly());
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -70,14 +71,14 @@ internal sealed class AssemblyParsingTests
     }
 
     [Test]
-    public void TestOtherChildrenOfMembersIgnored()
+    public async Task TestOtherChildrenOfMembersIgnored()
     {
         const string OtherChild = "<other><member name=\"X\"/></other>";
 
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(), OtherChild, SampleMembers.FooType, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -85,26 +86,26 @@ internal sealed class AssemblyParsingTests
     }
 
     [Test]
-    public void TestInvalidXml()
+    public async Task TestInvalidXml()
     {
         const string InvalidXml = "<doc><members>";
 
         using TestConversion Conversion = TestConversion.FromDocument(InvalidXml, ContractBuilder.Assembly());
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert, Throws.TypeOf<XmlException>());
+        await Assert.ThatAsync(() => Conversion.ConvertAsync(), Throws.TypeOf<XmlException>()).ConfigureAwait(false);
         Assert.That(Conversion.Recorder.ErrorList, Has.One.Items.And.All.StartsWith("The documentation cannot be read: "));
         Assert.That(Conversion.Converter.IsConverted, Is.False);
     }
 
     [Test]
-    public void TestInvalidXmlWithThrowingCallback()
+    public async Task TestInvalidXmlWithThrowingCallback()
     {
         const string InvalidXml = "<doc><members>";
 
         using TestConversion Conversion = TestConversion.FromDocument(InvalidXml, ContractBuilder.Assembly());
         Conversion.Recorder.IsThrowingOnError = true;
 
-        Assert.That(Conversion.Convert, Throws.TypeOf<XmlException>());
+        await Assert.ThatAsync(() => Conversion.ConvertAsync(), Throws.TypeOf<XmlException>()).ConfigureAwait(false);
     }
 }

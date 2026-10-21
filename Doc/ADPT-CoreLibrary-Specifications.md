@@ -54,7 +54,12 @@ Version 2.2 skips the methods whose signature is not supported, with a warning, 
 
 Version 2.3 normalizes the explicit implementation names written in the documentation files of the .NET reference packs to the form the C# compiler writes (see the [Method Parsing](#method-parsing) section). It requires no new version of the data model or of the data model extensions: the normalized names follow the format they already accept. A documentation file or a code contract that is accepted by version 2.2 is still accepted. The methods whose name uses one of these forms, which version 2.2 skips, are now converted, and an `<inheritdoc>` element whose `cref` attribute uses one of them, which version 2.2 reports as an error, is now accepted. Other methods are converted with the same result.
 
-Version 3.0 reads the documentation stream only once, and computes its hash while parsing it (see the [Closing Up](#closing-up) section). It requires no new version of the data model or of the data model extensions. `DocumentationInputStream` no longer has to be seekable, and `Convert` no longer resets its position to 0, which breaks compatibility: the stream is read from its current position, and a client that retries after a failed call to `Convert` must rewind it first. A documentation file or a code contract that is accepted by version 2.3 is still accepted, and a documentation stream at position 0 is converted with the same result, including the same hash.
+Version 3.0 makes the conversion async, reads the documentation stream only once, and computes its hash while parsing it (see the [Closing Up](#closing-up) section). It requires no new version of the data model or of the data model extensions. It breaks compatibility:
++ The `Convert`, `PrintPatterns` and `PrintStats` methods are replaced by `ConvertAsync`, `PrintPatternsAsync` and `PrintStatsAsync`, which read and write streams with async methods and accept a cancellation token (see the [Methods](#methods) and [Cancellation](#cancellation) sections).
++ The message callback is an async delegate that receives the cancellation token (see the [Message Callback](#message-callback) section).
++ `DocumentationInputStream` no longer has to be seekable, and `ConvertAsync` no longer resets its position to 0: the stream is read from its current position, and a client that retries after a failed call to `ConvertAsync` must rewind it first.
+
+A documentation file or a code contract that is accepted by version 2.3 is still accepted, and a documentation stream at position 0 is converted with the same result, including the same hash.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -66,7 +71,7 @@ Future versions of the specification must update the version number as follows:
 
 The following considerations apply:
 + Unless specified otherwise, classes are thread-compatible:
-  * Public methods of a given instance must not be called concurrently; the client is responsible for serializing these calls. The library behavior is unspecified otherwise.
+  * Public methods of a given instance must not be called concurrently; the client is responsible for serializing these calls. The library behavior is unspecified otherwise. A call to an async method lasts until the task it returns completes.
   * Calls may be made from any thread, including threads other than the one that created the instance.
   * Public methods of separate instances can be called concurrently.
 + Properties are thread safe: they can be read at any time, including while a method of the same instance is executing.
@@ -102,16 +107,17 @@ The meaning of each property is explained in the rest of this document.
 
 ### Message Callback
 
-This callback is called by the library to send messages to clients when one of the `Converter` methods is executed. The callback is an `Action<LogLevel, string>` delegate:
+This callback is called by the library to send messages to clients when one of the `Converter` methods is executed. The callback is a `Func<LogLevel, string, CancellationToken, Task>` delegate, and the library awaits the task it returns before it continues:
 + `LogLevel`: the message log level, an enum of type `Microsoft.Extensions.Logging.LogLevel`. If the library reports an error its value is `LogLevel.Error`. When sending messages that are not errors it represents the level of attention the client should take when receiving the message. The implementation uses `LogLevel.Information`, and `LogLevel.Warning` when it skips a method whose signature is not supported, but can send messages with `LogLevel.Debug` to indicate a conversion step is starting or is successful.
 + `string`: the message content.
++ `CancellationToken`: the cancellation token passed to the method that makes the call.
 
-If the callback throws an exception, the library handles it depending on the method that made the call:
-+ `Convert`: the exception is caught, and then:
+The callback fails if it throws an exception, or if the task it returns completes with an exception. Except for a cancellation (see the [Cancellation](#cancellation) section), the library handles a failure depending on the method that made the call:
++ `ConvertAsync`: the exception is caught, and then:
   * If it happened while notifying the client of some other exception, the exception is ignored (the next statement rethrows the exception being notified).
-  * Otherwise `Convert` returns `false` to indicate failure.
-+ `PrintPatterns`: the exception is not caught.
-+ `PrintStats`: the exception is not caught.
+  * Otherwise `ConvertAsync` returns `false` to indicate failure.
++ `PrintPatternsAsync`: the exception is not caught.
++ `PrintStatsAsync`: the exception is not caught.
 + `Dispose`: N/A, this method must not call the callback.
 
 ## `Converter` Class
@@ -134,13 +140,13 @@ It takes as parameters values provided to the `Create` method of `ConverterFacto
 
 ### Properties
 
-The first property is `IsConverted`. It is initially `false` and is set to `true` when the `Convert` method is executed successfully. This property is get only.
+The first property is `IsConverted`. It is initially `false` and is set to `true` when the `ConvertAsync` method is executed successfully. This property is get only.
 
 The second property is `CodeContractOutputStream`. This is a stream created during initialization and closed in `Dispose`. This property is get only. Its type is unspecified and could change from one version to another, with two requirements:
 + It must be seekable.
 + It must be held in memory, or be implemented in such a way that no exception occurs when truncating, setting the position or writing valid data into it.
 
-Its content is undefined until the `Convert` method returns success, and then it contains the updated code contract ready to be deserialized.
+Its content is undefined until the `ConvertAsync` method returns success, and then it contains the updated code contract ready to be deserialized.
 
 ### Fields
 
@@ -158,11 +164,13 @@ Where and how each of these fields is modified is specified in the rest of this 
 Most methods are described in their own section. The table below provides a short description for each of them.
 
 | Name | Return | Comment |
-| ---- | ------- | ------- |
-| `Convert` | `false` in case of error, otherwise `true` | Performs the conversion, described in the [Conversion](#conversion) section. |
-| `PrintPatterns` | None | Prints patterns, described in the [Printing Patterns](#printing-patterns) section. |
-| `PrintStats` | None | Prints stats, described in the [Printing Stats](#printing-stats) section. |
+| ---- | ------ | ------- |
+| `ConvertAsync` | `Task<bool>`: `false` in case of error, otherwise `true` | Performs the conversion, described in the [Conversion](#conversion) section. |
+| `PrintPatternsAsync` | `Task` | Prints patterns, described in the [Printing Patterns](#printing-patterns) section. |
+| `PrintStatsAsync` | `Task` | Prints stats, described in the [Printing Stats](#printing-stats) section. |
 | `Dispose` | None | Disposes of the code contract output stream. |
+
+The three async methods take an optional last parameter, `CancellationToken`, whose default value is `CancellationToken.None`. The exceptions these methods throw, including those of the validation of arguments and of the instance state, are stored in the returned task, as for any C# `async` method, and are thrown when the task is awaited.
 
 Methods may throw exceptions as follows:
 + None of the methods throw an exception by itself. They don't contain explicit `throw` statements except when validating arguments (`null` arguments for instance) or state (the value of the `IsConverted` property).
@@ -173,9 +181,17 @@ In the current version no call falls under the second rule: every API that can t
 
 `StackOverflowException` and `OutOfMemoryException` can be propagated freely to the caller.
 
+#### Cancellation
+
+The cancellation token is passed to every async API that the method calls: reading the input streams, writing the output stream, and calling the callback. It is also passed when `ConvertAsync` loads each `<member>` element of the documentation stream, so a cancellation is observed before each member even when the data of the stream is already buffered.
+
+When cancellation is requested, the method throws `OperationCanceledException`, or another exception derived from it, as soon as one of these calls observes it. The exception is not caught, is not reported to the callback, and propagates to the client: it is never turned into a `false` return value or an error message. An `OperationCanceledException` thrown while the token is not canceled is not a cancellation: it is handled like any other exception.
+
+A canceled call to `ConvertAsync` leaves `IsConverted` set to `false`, and the client can retry as after a failure (see the [Cleanup](#cleanup) section).
+
 ## Conversion
 
-This section describes the execution of the `Convert` method.
+This section describes the execution of the `ConvertAsync` method.
 
 ### Documentation
 
@@ -183,17 +199,17 @@ The documentation of this method must list the reasons for returning `false`. Th
 + The documentation input stream is valid XML (no exception is thrown while reading it) but some of its content does not match the specification in [Annex D of the C# language definition][csharp-definition-annex-d], or is not supported.
 + A member name in the documentation input stream is not supported. The ADPT library only supports a subset of names. A method whose signature is not supported is skipped and does not cause the method to return `false`, but the name of its declaring type, and the name of a skeleton member of an extension block, must be supported.
 + The code contract input stream cannot be deserialized to a valid `AssemblyContract` object.
-+ The callback throws an exception.
++ The callback fails.
 
-The documentation of this method must also specify that the callback must be thread safe if `Convert` is called for multiple instances of the converter concurrently.
+The documentation of this method must also specify that a cancellation throws `OperationCanceledException` instead of returning `false`, and that the callback must be thread safe if `ConvertAsync` is called for multiple instances of the converter concurrently.
 
 ### State Check
 
-Since `Convert` could be called multiple times, `IsConverted` must be `false` when called. If `IsConverted` is `true` the method throws `InvalidOperationException` immediately.
+Since `ConvertAsync` could be called multiple times, `IsConverted` must be `false` when called. If `IsConverted` is `true` the method throws `InvalidOperationException` immediately.
 
 ### Cleanup
 
-Since a client could retry after a previous call to `Convert` that failed, after the state check all fields are reset. Specifically:
+Since a client could retry after a previous call to `ConvertAsync` that failed, after the state check all fields are reset. Specifically:
 + `EncounteredPatternTable`: `Clear` is called.
 + `MethodCount`: set to zero.
 + `ConvertedPatternCount`: set to zero.
@@ -208,7 +224,7 @@ The `CodeContractOutputStream` stream is truncated to a length of 0 and its posi
 
 The code contract stream is deserialized using `System.Text.Json`, and using the optional `ConverterOptions.JsonOptions` if provided, from `CodeContractInputStream` as an `AssemblyContract` object (called the code contract in the remainder of this document).
 
-If deserialization fails an error message is issued and the method exits immediately, returning `false`. All forms of failures are included, for instance exceptions due to an invalid `JsonOptions`.
+If deserialization fails an error message is issued and the method exits immediately, returning `false`. All forms of failures are included, for instance exceptions due to an invalid `JsonOptions`, but not a cancellation (see the [Cancellation](#cancellation) section).
 
 The code contract is then checked for validity using the corresponding property defined in the data model extensions. If invalid, an error message is issued and the method exits immediately, returning `false`. A method contract whose `InheritDoc` member is `FullMethodName.Empty`, as produced by a previous conversion of an empty `<inheritdoc/>` element, is valid. So is a method signature, in the `Signature` member of a method contract or in its `InheritDoc` member, with parameters that are arrays, pointers, or passed by reference, or that names a member of a nested type, a static constructor, a conversion operator or an explicit implementation of an interface method.
 
@@ -229,9 +245,9 @@ A valid `AssemblyContract` object does not allow duplicate namespace names and t
 
 ### Documentation Parsing
 
-The `Convert` method loops through the documentation input stream, assuming XML format, one token at a time.
+The `ConvertAsync` method loops through the documentation input stream, assuming XML format, one token at a time.
 
-If an exception other than an exception thrown by the callback occurs during parsing, an error message is issued with details (the exception message for instance) and the exception is rethrown. If the callback itself throws an exception during this notification, that exception is discarded: we want the original exception to be rethrown.
+If an exception other than a failure of the callback or a cancellation occurs during parsing, an error message is issued with details (the exception message for instance) and the exception is rethrown. If the callback itself throws an exception during this notification, that exception is discarded: we want the original exception to be rethrown.
 
 If the method fails an error message is issued with details about the failure, and the method returns `false`.
 
@@ -676,7 +692,7 @@ Note that a block without a documentation comment has no marker type. The receiv
 
 After all members have been enumerated, the pending method table must be empty. A pending method left in the table, for which no skeleton member was found, is an error.
 
-The hash of the documentation stream is a byte-based SHA256 hash, computed incrementally on the bytes read from the stream during parsing. Once the parsing is complete, any bytes left in the stream, such as white space after the root element, are read to its end and included in the hash. The hash therefore covers all bytes from the position of the stream when `Convert` is called to its end. It is then converted to a string in Base64URL format with no padding and the code contract is updated with this new hash.
+The hash of the documentation stream is a byte-based SHA256 hash, computed incrementally on the bytes read from the stream during parsing. Once the parsing is complete, any bytes left in the stream, such as white space after the root element, are read to its end and included in the hash. The hash therefore covers all bytes from the position of the stream when `ConvertAsync` is called to its end. It is then converted to a string in Base64URL format with no padding and the code contract is updated with this new hash.
 
 If `Version` from the `ConverterOptions` object is not empty, its content overrides the code contract version.
 
@@ -694,7 +710,7 @@ After these two removal operations any namespace, type or method no longer docum
 
 The updated code contract is then serialized to JSON format, using the serializer from the `System.Text.Json` namespace and options from the `JsonOptions` member of `ConverterOptions`. The serialized result is written in the `CodeContractOutputStream` stream, then the stream's position is reset to 0. Given the requirements on the output stream, any exception thrown can only be due to an invalid `JsonOptions`, a client error, and is not caught.
 
-Finally, the `Convert` method sets the `IsConverted` property to `true` and returns `true` to indicate success.
+Finally, the `ConvertAsync` method sets the `IsConverted` property to `true` and returns `true` to indicate success.
 
 ## Merging Preconditions
 
@@ -809,9 +825,11 @@ This is the `Precondition` object returned for a successful conversion.
 
 ## Printing Patterns
 
-This section describes the execution of the `PrintPatterns` method. This method can be called more than once, though in this case the result may not be user-friendly.
+This section describes the execution of the `PrintPatternsAsync` method. This method can be called more than once, though in this case the result may not be user-friendly.
 
-`PrintPatterns` takes one parameter: `MaxPatternToDisplay`, an int value that must be equal to or greater than zero, otherwise `ArgumentOutOfRangeException` is thrown.
+`PrintPatternsAsync` takes two parameters: `MaxPatternToDisplay`, and the optional cancellation token (see the [Cancellation](#cancellation) section).
+
+`MaxPatternToDisplay` is an int value that must be equal to or greater than zero, otherwise `ArgumentOutOfRangeException` is thrown.
 
 The value of `IsConverted` must be `true`, otherwise the method throws `InvalidOperationException`.
 
@@ -823,7 +841,7 @@ The `EncounteredPatternTable` field contains for each key an associated count. T
 
 ## Printing Stats
 
-This section describes the execution of the `PrintStats` method. This method can be called more than once, though in this case the result may not be user-friendly. The value of `IsConverted` must be `true`, otherwise the method throws `InvalidOperationException`.
+This section describes the execution of the `PrintStatsAsync` method. This method can be called more than once, though in this case the result may not be user-friendly. The value of `IsConverted` must be `true`, otherwise the method throws `InvalidOperationException`.
 
 We calculate the value of the number of patterns not converted as follows:
 + Take the sum of all counts from the `EncounteredPatternTable` dictionary.
@@ -877,7 +895,7 @@ The core library only supports an `<inheritdoc>` element that names an extension
 
 ### Culture Option
 
-The core library currently uses the current culture to format messages in `PrintPatterns` and `PrintStats`. The client should be able to specify which culture to use, keeping the current culture the default.
+The core library currently uses the current culture to format messages in `PrintPatternsAsync` and `PrintStatsAsync`. The client should be able to specify which culture to use, keeping the current culture the default.
 
 [csharp-definition-annex-d]: https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/documentation-comments
 [csharp-definition-keywords]: https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/lexical-structure#644-keywords

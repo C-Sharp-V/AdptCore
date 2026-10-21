@@ -1,6 +1,7 @@
 namespace CSharpV.Adpt.Core.Test;
 
 using System;
+using System.Threading.Tasks;
 using CSharpV.Models;
 using NUnit.Framework;
 using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
@@ -22,17 +23,17 @@ internal sealed class TypeParsingTests
     [TestCase("Ns.Outer`1.Inner`")]
     [TestCase("Ns.Outer`1.Inner.")]
     [TestCase("Ns.Outer{System.String}.Inner")]
-    public void TestInvalidTypeSignature(string fullName)
+    public async Task TestInvalidTypeSignature(string fullName)
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), TypeMember(fullName));
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported type name '{fullName}'."]));
     }
 
     [Test]
-    public void TestUndocumentedTypeRemoved()
+    public async Task TestUndocumentedTypeRemoved()
     {
         TypeContract Foo = ContractBuilder.Type(SampleMembers.TypeFullName);
         TypeContract Old = ContractBuilder.Type("Ns.Old");
@@ -40,7 +41,7 @@ internal sealed class TypeParsingTests
         AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, Foo));
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -48,13 +49,13 @@ internal sealed class TypeParsingTests
     }
 
     [Test]
-    public void TestDocumentedTypeWithoutMethodsKept()
+    public async Task TestDocumentedTypeWithoutMethodsKept()
     {
         AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method("Old"));
         AssemblyContract Expected = SampleMembers.FooContract();
 
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -62,7 +63,7 @@ internal sealed class TypeParsingTests
     }
 
     [Test]
-    public void TestNestedTypeAsNamespace()
+    public async Task TestNestedTypeAsNamespace()
     {
         const string Namespace = "Ns.Outer";
         const string TypeFullName = "Ns.Outer.Inner";
@@ -73,7 +74,7 @@ internal sealed class TypeParsingTests
         AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(Namespace, ContractBuilder.Type(TypeFullName, SampleMembers.BarContract)));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), TypeMember(TypeFullName), Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -81,7 +82,7 @@ internal sealed class TypeParsingTests
     }
 
     [Test]
-    public void TestGenericType()
+    public async Task TestGenericType()
     {
         const string TypeFullName = "Ns.Foo`1";
         const string MethodSignature = "Bar(`0)";
@@ -93,7 +94,7 @@ internal sealed class TypeParsingTests
         AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, Type));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), TypeMember(TypeFullName), Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -105,12 +106,12 @@ internal sealed class TypeParsingTests
     [TestCase("Ns.Outer`1.Inner`1", "Bar(`2)")]
     [TestCase("Ns.Outer`1.Inner", "Bar(`1)")]
     [TestCase("Ns.Outer.Inner`1", "Bar(`1)")]
-    public void TestTypeParameterOutOfRange(string typeFullName, string methodSignature)
+    public async Task TestTypeParameterOutOfRange(string typeFullName, string methodSignature)
     {
         string Method = MethodMember($"{typeFullName}.{methodSignature}", Param("item"));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), TypeMember(typeFullName), Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -122,13 +123,13 @@ internal sealed class TypeParsingTests
     [TestCase("Ns.Outer`1.Inner`1.Deepest", "Ns", "Bar``1(`0,`1,``0)")]
     [TestCase("Ns.Outer.Inner`1", "Ns.Outer", "Bar(`0)")]
     [TestCase("Ns.Outer.Generic`1.Plain", "Ns.Outer", "Bar(`0)")]
-    public void TestNestedType(string typeFullName, string namespaceName, string methodSignature)
+    public async Task TestNestedType(string typeFullName, string namespaceName, string methodSignature)
     {
         string Method = NullMethodMember($"{typeFullName}.{methodSignature}");
         AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(namespaceName, ContractBuilder.Type(typeFullName, NullMethod(methodSignature))));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), TypeMember(typeFullName), Method);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -136,7 +137,7 @@ internal sealed class TypeParsingTests
     }
 
     [Test]
-    public void TestMethodAfterNestedType()
+    public async Task TestMethodAfterNestedType()
     {
         const string OuterFullName = "Ns.Outer`1";
         const string InnerFullName = "Ns.Outer`1.Inner`1";
@@ -151,7 +152,7 @@ internal sealed class TypeParsingTests
                                                                 TypeMember(InnerFullName),
                                                                 NullMethodMember($"{InnerFullName}.B(`0,`1)"),
                                                                 NullMethodMember($"{OuterFullName}.C"));
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -159,7 +160,7 @@ internal sealed class TypeParsingTests
     }
 
     [Test]
-    public void TestMethodAfterNonGenericNestedType()
+    public async Task TestMethodAfterNonGenericNestedType()
     {
         const string OuterFullName = "Ns.Outer";
         const string InnerFullName = "Ns.Outer.Inner";
@@ -174,7 +175,7 @@ internal sealed class TypeParsingTests
                                                                 TypeMember(InnerFullName),
                                                                 NullMethodMember($"{InnerFullName}.B"),
                                                                 NullMethodMember($"{OuterFullName}.C"));
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -182,7 +183,7 @@ internal sealed class TypeParsingTests
     }
 
     [Test]
-    public void TestMethodAfterDeeplyNestedType()
+    public async Task TestMethodAfterDeeplyNestedType()
     {
         const string OuterFullName = "Ns.Outer`1";
         const string MiddleFullName = "Ns.Outer`1.Middle`1";
@@ -207,7 +208,7 @@ internal sealed class TypeParsingTests
                                                                 NullMethodMember($"{SiblingFullName}.E(`1)"),
                                                                 NullMethodMember($"{MiddleFullName}.F"),
                                                                 NullMethodMember($"{OuterFullName}.G"));
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -215,7 +216,7 @@ internal sealed class TypeParsingTests
     }
 
     [Test]
-    public void TestMethodOfEarlierType()
+    public async Task TestMethodOfEarlierType()
     {
         const string OtherFullName = "Ns.Other";
 
@@ -223,7 +224,7 @@ internal sealed class TypeParsingTests
         AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, Foo));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, TypeMember(OtherFullName), SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -231,12 +232,12 @@ internal sealed class TypeParsingTests
     }
 
     [Test]
-    public void TestTypeDocumentedTwice()
+    public async Task TestTypeDocumentedTwice()
     {
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod, SampleMembers.FooType);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -244,13 +245,13 @@ internal sealed class TypeParsingTests
     }
 
     [Test]
-    public void TestMethodOfUndocumentedNestedType()
+    public async Task TestMethodOfUndocumentedNestedType()
     {
         const string OuterFullName = "Ns.Outer`1";
         const string MethodFullName = $"{OuterFullName}.Inner.B(`0)";
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), TypeMember(OuterFullName), NullMethodMember(MethodFullName));
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -259,7 +260,7 @@ internal sealed class TypeParsingTests
     }
 
     [Test]
-    public void TestNestedTypeClosingUp()
+    public async Task TestNestedTypeClosingUp()
     {
         const string InnerFullName = "Ns.Outer`1.Inner`1";
         const string GoneFullName = "Ns.Outer`1.Gone";
@@ -270,7 +271,7 @@ internal sealed class TypeParsingTests
         AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, ContractBuilder.Type(InnerFullName, NullMethod("B(`1)"))));
 
         using TestConversion Conversion = TestConversion.Create(Contract, TypeMember(InnerFullName), NullMethodMember($"{InnerFullName}.B(`1)"));
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
@@ -278,7 +279,7 @@ internal sealed class TypeParsingTests
     }
 
     [Test]
-    public void TestChildrenOfTypeIgnored()
+    public async Task TestChildrenOfTypeIgnored()
     {
         const string Type = $"""
             <member name="T:{SampleMembers.TypeFullName}">
@@ -292,7 +293,7 @@ internal sealed class TypeParsingTests
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), Type, SampleMembers.BarMethod);
-        bool IsSuccess = Conversion.Convert();
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);

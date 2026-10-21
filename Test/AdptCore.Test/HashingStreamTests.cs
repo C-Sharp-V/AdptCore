@@ -4,6 +4,8 @@ using System;
 using System.Buffers.Text;
 using System.IO;
 using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
 using NUnit.Framework;
 
 [TestFixture]
@@ -13,7 +15,7 @@ internal sealed class HashingStreamTests
     public void TestProperties()
     {
         using MemoryStream Inner = new([1, 2, 3]);
-        using HashingStream Stream = new(Inner);
+        using HashingStream Stream = new(Inner, CancellationToken.None);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Stream.CanRead, Is.True);
@@ -25,7 +27,7 @@ internal sealed class HashingStreamTests
     public void TestUnsupportedMembers()
     {
         using MemoryStream Inner = new([1, 2, 3]);
-        using HashingStream Stream = new(Inner);
+        using HashingStream Stream = new(Inner, CancellationToken.None);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => Stream.Length, Throws.TypeOf<NotSupportedException>());
@@ -38,57 +40,87 @@ internal sealed class HashingStreamTests
     }
 
     [Test]
-    public void TestReadValidatesArguments()
+    public async Task TestReadValidatesArguments()
     {
         using MemoryStream Inner = new([1, 2, 3]);
-        using HashingStream Stream = new(Inner);
+        using HashingStream Stream = new(Inner, CancellationToken.None);
         byte[] NullBuffer = Sample.CreateNull<byte[]>();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => Stream.Read(NullBuffer, 0, 1), Throws.ArgumentNullException);
         Assert.That(() => Stream.Read(new byte[2], 1, 2), Throws.InstanceOf<ArgumentException>());
+        await Assert.ThatAsync(() => Stream.ReadAsync(NullBuffer, 0, 1, CancellationToken.None), Throws.ArgumentNullException).ConfigureAwait(false);
+        await Assert.ThatAsync(() => Stream.ReadAsync(new byte[2], 1, 2, CancellationToken.None), Throws.InstanceOf<ArgumentException>()).ConfigureAwait(false);
     }
 
     [Test]
-    public void TestHashOfBytesRead()
+    public async Task TestHashOfBytesRead()
     {
-        byte[] Content = [1, 2, 3, 4, 5, 6, 7];
+        byte[] Content = [1, 2, 3, 4, 5, 6, 7, 8, 9];
         string Expected = Base64Url.EncodeToString(SHA256.HashData(Content));
 
         using ChunkedStream Inner = new(Content, chunkSize: 3);
-        using HashingStream Stream = new(Inner);
+        using HashingStream Stream = new(Inner, CancellationToken.None);
         byte[] Buffer = new byte[4];
-        int ReadCount = Stream.Read(Buffer, 0, Buffer.Length);
-        string Hash = Stream.ReadToEndAndGetHash();
+        int FirstCount = ReadSynchronously(Stream, Buffer);
+        int SecondCount = await ReadArrayAsync(Stream, Buffer).ConfigureAwait(false);
+        string Hash = await Stream.ReadToEndAndGetHashAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(ReadCount, Is.EqualTo(3));
+        Assert.That(FirstCount, Is.EqualTo(3));
+        Assert.That(SecondCount, Is.EqualTo(3));
         Assert.That(Hash, Is.EqualTo(Expected));
     }
 
     [Test]
-    public void TestInnerStreamNotDisposed()
+    public async Task TestReadWithCallerToken()
+    {
+        using MemoryStream Inner = new([1, 2, 3]);
+        using CancellationTokenSource Source = new();
+        using HashingStream Stream = new(Inner, CancellationToken.None);
+
+        await Source.CancelAsync().ConfigureAwait(false);
+
+        await Assert.ThatAsync(() => Stream.ReadAsync(new byte[2], Source.Token).AsTask(), Throws.InstanceOf<OperationCanceledException>()).ConfigureAwait(false);
+    }
+
+    [Test]
+    public async Task TestReadWithDefaultToken()
+    {
+        using MemoryStream Inner = new([1, 2, 3]);
+        using CancellationTokenSource Source = new();
+        using HashingStream Stream = new(Inner, Source.Token);
+
+        await Source.CancelAsync().ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        await Assert.ThatAsync(() => Stream.ReadAsync(new byte[2], CancellationToken.None).AsTask(), Throws.InstanceOf<OperationCanceledException>()).ConfigureAwait(false);
+        await Assert.ThatAsync(Stream.ReadToEndAndGetHashAsync, Throws.InstanceOf<OperationCanceledException>()).ConfigureAwait(false);
+    }
+
+    [Test]
+    public async Task TestInnerStreamNotDisposed()
     {
         using MemoryStream Inner = new([1, 2, 3]);
 
-        ReadToEndAndDispose(Inner);
+        await ReadToEndAndDisposeAsync(Inner).ConfigureAwait(false);
 
         Assert.That(Inner.CanRead, Is.True);
     }
 
     [Test]
-    public void TestDisposeCallingBase()
+    public async Task TestDisposeCallingBase()
     {
         using MemoryStream Inner = new([1, 2, 3]);
         OverridingHashingStream Stream = new(Inner) { IsCallingBase = true };
 
-        Stream.Dispose();
+        await Stream.DisposeAsync().ConfigureAwait(false);
 
-        Assert.That(() => Stream.ReadToEndAndGetHash(), Throws.TypeOf<ObjectDisposedException>());
+        await Assert.ThatAsync(Stream.ReadToEndAndGetHashAsync, Throws.TypeOf<ObjectDisposedException>()).ConfigureAwait(false);
     }
 
     [Test]
-    public void TestDisposeNotCallingBase()
+    public async Task TestDisposeNotCallingBase()
     {
         byte[] Content = [1, 2, 3];
         string Expected = Base64Url.EncodeToString(SHA256.HashData(Content));
@@ -96,14 +128,21 @@ internal sealed class HashingStreamTests
         using MemoryStream Inner = new(Content);
         OverridingHashingStream Stream = new(Inner);
 
-        Stream.Dispose();
+        await Stream.DisposeAsync().ConfigureAwait(false);
 
-        Assert.That(Stream.ReadToEndAndGetHash(), Is.EqualTo(Expected));
+        Assert.That(await Stream.ReadToEndAndGetHashAsync().ConfigureAwait(false), Is.EqualTo(Expected));
     }
 
-    private static void ReadToEndAndDispose(Stream inner)
+    // The overloads that take an array are the ones under test.
+    private static int ReadSynchronously(Stream stream, byte[] buffer)
+        => stream.Read(buffer, 0, buffer.Length);
+
+    private static Task<int> ReadArrayAsync(Stream stream, byte[] buffer)
+        => stream.ReadAsync(buffer, 1, buffer.Length - 1, CancellationToken.None);
+
+    private static async Task ReadToEndAndDisposeAsync(Stream inner)
     {
-        using HashingStream Stream = new(inner);
-        _ = Stream.ReadToEndAndGetHash();
+        using HashingStream Stream = new(inner, CancellationToken.None);
+        _ = await Stream.ReadToEndAndGetHashAsync().ConfigureAwait(false);
     }
 }

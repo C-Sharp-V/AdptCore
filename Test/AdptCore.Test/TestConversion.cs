@@ -3,6 +3,8 @@ namespace CSharpV.Adpt.Core.Test;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using CSharpV.Models;
 
 internal sealed class TestConversion : IDisposable
@@ -44,8 +46,8 @@ internal sealed class TestConversion : IDisposable
     public Converter Converter { get; }
     #endregion
 
-    public bool Convert()
-        => Converter.Convert();
+    public Task<bool> ConvertAsync(CancellationToken cancellationToken = default)
+        => Converter.ConvertAsync(cancellationToken);
 
     public AssemblyContract ReadOutput()
         => ContractBuilder.FromStream(Converter.CodeContractOutputStream, Options.JsonOptions);

@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 
 /// <content>
@@ -15,9 +17,12 @@ public sealed partial class Converter
     /// Sends the patterns encountered during the conversion to the client, the most frequent first.
     /// </summary>
     /// <param name="maxPatternToDisplay">The maximum number of patterns to send.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPatternToDisplay"/> is negative.</exception>
     /// <exception cref="InvalidOperationException"><see cref="IsConverted"/> is <see langword="false"/>.</exception>
-    public void PrintPatterns(int maxPatternToDisplay)
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is canceled.</exception>
+    public async Task PrintPatternsAsync(int maxPatternToDisplay, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxPatternToDisplay);
         ThrowIfNotConverted();
@@ -26,24 +31,27 @@ public sealed partial class Converter
         PatternList.Sort(ComparePatterns);
 
         foreach (string Pattern in PatternList.Take(maxPatternToDisplay))
-            MessageCallback(LogLevel.Information, string.Create(CultureInfo.CurrentCulture, $"Pattern '{Pattern}' found {EncounteredPatternTable[Pattern]} time(s)."));
+            await PrintAsync(string.Create(CultureInfo.CurrentCulture, $"Pattern '{Pattern}' found {EncounteredPatternTable[Pattern]} time(s)."), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Sends statistics about the conversion to the client.
     /// </summary>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     /// <exception cref="InvalidOperationException"><see cref="IsConverted"/> is <see langword="false"/>.</exception>
-    public void PrintStats()
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is canceled.</exception>
+    public async Task PrintStatsAsync(CancellationToken cancellationToken = default)
     {
         ThrowIfNotConverted();
 
         int NonConvertedPatternCount = EncounteredPatternTable.Values.Sum() - ConvertedPatternCount;
 
-        PrintStat("Number of methods", MethodCount);
-        PrintStat("Number of patterns converted", ConvertedPatternCount);
-        PrintStat("Number of patterns not converted", NonConvertedPatternCount);
-        PrintStat("Number of methods for which at least one pattern was converted", ConvertedMethodCount);
-        PrintStat("Number of methods for which all patterns were converted", FullyConvertedMethodCount);
+        await PrintStatAsync("Number of methods", MethodCount, cancellationToken).ConfigureAwait(false);
+        await PrintStatAsync("Number of patterns converted", ConvertedPatternCount, cancellationToken).ConfigureAwait(false);
+        await PrintStatAsync("Number of patterns not converted", NonConvertedPatternCount, cancellationToken).ConfigureAwait(false);
+        await PrintStatAsync("Number of methods for which at least one pattern was converted", ConvertedMethodCount, cancellationToken).ConfigureAwait(false);
+        await PrintStatAsync("Number of methods for which all patterns were converted", FullyConvertedMethodCount, cancellationToken).ConfigureAwait(false);
     }
 
     private void ThrowIfNotConverted()
@@ -60,6 +68,9 @@ public sealed partial class Converter
         return CountComparison != 0 ? CountComparison : string.CompareOrdinal(y, x);
     }
 
-    private void PrintStat(string message, int value)
-        => MessageCallback(LogLevel.Information, string.Create(CultureInfo.CurrentCulture, $"{message}: {value}."));
+    private Task PrintStatAsync(string message, int value, CancellationToken cancellationToken)
+        => PrintAsync(string.Create(CultureInfo.CurrentCulture, $"{message}: {value}."), cancellationToken);
+
+    private Task PrintAsync(string message, CancellationToken cancellationToken)
+        => MessageCallback(LogLevel.Information, message, cancellationToken);
 }
