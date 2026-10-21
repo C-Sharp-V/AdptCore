@@ -20,5 +20,6 @@ internal sealed class DocumentedMethodTests
         Assert.That(Method.Receiver, Is.Empty);
         Assert.That(Method.ExtensionMemberName, Is.Empty);
         Assert.That(Method.IsExtensionPropertyAccessor, Is.False);
+        Assert.That(Method.IsInheritedFromNonMethod, Is.False);
     }
 }

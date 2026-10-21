@@ -150,7 +150,7 @@ public sealed partial class Converter
             return ParseSkeleton(state, methodFullName, member);
 
         if (!TryParseSignature(methodFullName, Signature, state.TypeParameterCount, out int ParameterCount) ||
-            !TryParseMethodContent(methodFullName, member, state.CurrentTypeFullName, out DocumentedMethod Method))
+            !TryParseMethodContent(methodFullName, member, state.CurrentTypeFullName, isExtensionCrefAllowed: true, out DocumentedMethod Method))
         {
             return false;
         }
@@ -158,8 +158,13 @@ public sealed partial class Converter
         if (Method.IsExtensionPropertyAccessor)
             return true;
 
-        MethodCount++;
         state.SetMethodDocumented(Signature);
+
+        // The method may have a hand-written contract: it is kept, since the method is no longer undocumented.
+        if (Method.IsInheritedFromNonMethod)
+            return true;
+
+        MethodCount++;
         MethodLocation Location = state.GetCurrentLocation(Signature);
 
         if (Method.ExtensionMemberName.Length == 0)
@@ -195,8 +200,7 @@ public sealed partial class Converter
         return true;
     }
 
-    // An extension type full name that is not empty allows a cref that names a member of an extension block of this type.
-    private bool TryParseMethodContent(string methodFullName, XElement member, string extensionTypeFullName, out DocumentedMethod method)
+    private bool TryParseMethodContent(string methodFullName, XElement member, string typeFullName, bool isExtensionCrefAllowed, out DocumentedMethod method)
     {
         method = DocumentedMethod.Empty;
 
@@ -211,7 +215,7 @@ public sealed partial class Converter
             !TryParseExceptions(methodFullName, ExceptionElementList, out List<DocumentedException> ExceptionList) ||
             !TryParsePreconditions(methodFullName, PreconditionElementList, out List<Precondition> PreconditionList) ||
             !TryParsePostconditions(methodFullName, PostconditionElementList, out List<Postcondition> PostconditionList) ||
-            !TryParseInheritDoc(methodFullName, InheritDocList, ExplicitElementCount, extensionTypeFullName, out DocumentedMethod Inherited))
+            !TryParseInheritDoc(methodFullName, InheritDocList, ExplicitElementCount, typeFullName, isExtensionCrefAllowed, out DocumentedMethod Inherited))
         {
             return false;
         }
@@ -348,7 +352,7 @@ public sealed partial class Converter
         return true;
     }
 
-    private bool TryParseInheritDoc(string methodFullName, XElement[] inheritDocList, int explicitElementCount, string extensionTypeFullName, out DocumentedMethod inherited)
+    private bool TryParseInheritDoc(string methodFullName, XElement[] inheritDocList, int explicitElementCount, string typeFullName, bool isExtensionCrefAllowed, out DocumentedMethod inherited)
     {
         inherited = DocumentedMethod.Empty;
 
@@ -370,14 +374,19 @@ public sealed partial class Converter
 
         string Cref = CrefAttribute.Value;
 
-        if (IsExtensionCref(Cref, PropertyPrefix, extensionTypeFullName))
+        if (IsExtensionCref(Cref, PropertyPrefix, typeFullName) || IsExtensionCref(Cref, MethodPrefix, typeFullName))
         {
-            inherited = new DocumentedMethod { IsExtensionPropertyAccessor = true };
-            return true;
+            return isExtensionCrefAllowed
+                ? TryParseExtensionInheritDoc(methodFullName, Cref, typeFullName, out inherited)
+                : ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{methodFullName}'.");
         }
 
-        if (IsExtensionCref(Cref, MethodPrefix, extensionTypeFullName))
-            return TryParseExtensionCref(methodFullName, Cref, extensionTypeFullName, out inherited);
+        // A method contract cannot name a member that is not a method as the source of the documentation.
+        if (IsNonMethodCref(Cref))
+        {
+            inherited = new DocumentedMethod { IsInheritedFromNonMethod = true };
+            return true;
+        }
 
         if (!Cref.StartsWith(MethodPrefix, StringComparison.Ordinal) || !StringFormatHelper.TryParseFullMethodSignature(Cref[MethodPrefix.Length..], out FullMethodName InheritedMethod))
             return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{methodFullName}'.");
@@ -388,6 +397,12 @@ public sealed partial class Converter
 
     private static string ReadContent(XElement element)
         => string.Concat(element.Nodes().Select(p => p.ToString(SaveOptions.DisableFormatting)));
+
+    private static bool IsNonMethodCref(string cref)
+        => cref.StartsWith(PropertyPrefix, StringComparison.Ordinal) ||
+           cref.StartsWith(TypePrefix, StringComparison.Ordinal) ||
+           cref.StartsWith(FieldPrefix, StringComparison.Ordinal) ||
+           cref.StartsWith(EventPrefix, StringComparison.Ordinal);
 
     private static bool IsSupportedException(FullTypeName exceptionType)
         => exceptionType.Namespace == SystemNamespace &&
@@ -409,6 +424,8 @@ public sealed partial class Converter
     private const string TypePrefix = "T:";
     private const string MethodPrefix = "M:";
     private const string PropertyPrefix = "P:";
+    private const string FieldPrefix = "F:";
+    private const string EventPrefix = "E:";
     private const string UnresolvedPrefix = "!:";
     private const string SystemNamespace = "System";
     private const string ArgumentNullExceptionName = "ArgumentNullException";

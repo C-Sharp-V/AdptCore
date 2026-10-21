@@ -32,11 +32,15 @@ public sealed partial class Converter
         if (!TryParseExtensionMemberName(state.CurrentTypeFullName, methodFullName, out string GroupingName, out int ParameterCount))
             return ReportError($"Unsupported method signature in '{methodFullName}'.");
 
-        if (!TryParseMethodContent(methodFullName, member, extensionTypeFullName: string.Empty, out DocumentedMethod Skeleton))
+        if (!TryParseMethodContent(methodFullName, member, state.CurrentTypeFullName, isExtensionCrefAllowed: false, out DocumentedMethod Skeleton))
             return false;
 
         if (!state.PendingMethodTable.Remove(methodFullName, out List<PendingMethod>? PendingList))
             return ReportError($"No implementation method for extension member '{methodFullName}'.");
+
+        // The implementation methods keep their method contract, as an ordinary method that inherits the documentation of a non-method.
+        if (Skeleton.IsInheritedFromNonMethod)
+            return true;
 
         string ReceiverName = GroupingName == state.CurrentGroupingName ? state.CurrentReceiverName : string.Empty;
         DocumentedMethod Documented = Skeleton with { Receiver = ReceiverName };
@@ -70,6 +74,17 @@ public sealed partial class Converter
         return ReportError($"No extension member '{ExtensionMemberName}' for implementation method '{Location.TypeFullName}.{Location.Signature}'.");
     }
 
+    private bool TryParseExtensionInheritDoc(string methodFullName, string cref, string typeFullName, out DocumentedMethod inherited)
+    {
+        if (cref.StartsWith(PropertyPrefix, StringComparison.Ordinal))
+        {
+            inherited = new DocumentedMethod { IsExtensionPropertyAccessor = true };
+            return true;
+        }
+
+        return TryParseExtensionCref(methodFullName, cref, typeFullName, out inherited);
+    }
+
     private bool TryParseExtensionCref(string methodFullName, string cref, string typeFullName, out DocumentedMethod inherited)
     {
         string ExtensionMemberName = cref[MethodPrefix.Length..];
@@ -83,7 +98,7 @@ public sealed partial class Converter
     }
 
     private static bool IsExtensionCref(string cref, string prefix, string typeFullName)
-        => typeFullName.Length > 0 && cref.StartsWith($"{prefix}{typeFullName}.{GroupingPrefix}", StringComparison.Ordinal);
+        => cref.StartsWith($"{prefix}{typeFullName}.{GroupingPrefix}", StringComparison.Ordinal);
 
     // The caller has checked that the name begins with the type full name and a dot.
     private static bool TryParseMarkerName(string typeFullName, string name, out string groupingName)

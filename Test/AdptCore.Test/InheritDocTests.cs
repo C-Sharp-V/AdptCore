@@ -10,6 +10,7 @@ internal sealed class InheritDocTests
 {
     private const string BaseCref = "M:Ns.IBase.Bar(System.String)";
     private const string EmptyInheritDocTag = "<inheritdoc/>";
+    private const string PropertyCref = "P:Ns.Foo.Text";
 
     [Test]
     public void TestInheritDoc()
@@ -132,7 +133,11 @@ internal sealed class InheritDocTests
     }
 
     [TestCase("""<inheritdoc cref=""/>""", "")]
-    [TestCase("""<inheritdoc cref="T:Ns.IBase"/>""", "T:Ns.IBase")]
+    [TestCase("""<inheritdoc cref="N:Ns"/>""", "N:Ns")]
+    [TestCase("""<inheritdoc cref="!:Text"/>""", "!:Text")]
+    [TestCase("""<inheritdoc cref="X:Ns.Foo.Text"/>""", "X:Ns.Foo.Text")]
+    [TestCase("""<inheritdoc cref="p:Ns.Foo.Text"/>""", "p:Ns.Foo.Text")]
+    [TestCase("""<inheritdoc cref="P"/>""", "P")]
     [TestCase("""<inheritdoc cref="Ns.IBase.Bar(System.String)"/>""", "Ns.IBase.Bar(System.String)")]
     [TestCase("""<inheritdoc cref="M:Bar(System.String)"/>""", "M:Bar(System.String)")]
     [TestCase("""<inheritdoc cref="M:Ns.IBase.Bar()"/>""", "M:Ns.IBase.Bar()")]
@@ -353,6 +358,96 @@ internal sealed class InheritDocTests
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
         Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [TestCase(PropertyCref)]
+    [TestCase("T:Ns.IBase")]
+    [TestCase("F:Ns.Foo.Field")]
+    [TestCase("E:Ns.Foo.Changed")]
+    [TestCase("P:")]
+    [TestCase("T:Not a type name at all")]
+    public void TestNonMethodInheritDocSkipped(string cref)
+    {
+        string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(cref));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.Empty);
+    }
+
+    [Test]
+    public void TestNonMethodInheritDocKeepsContract()
+    {
+        Precondition HandMade = ContractBuilder.ManualPrecondition("text.Length > 0", nameof(ArgumentException), "Hand made.");
+        Postcondition Post = ContractBuilder.ManualPostcondition("Result is not null", "Post.");
+        FullTypeName Thrown = new("System", nameof(InvalidOperationException));
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, [SampleMembers.NullPrecondition, HandMade], [Post], [Thrown], NoThrow: false);
+        AssemblyContract Contract = SampleMembers.FooContract(Existing);
+        string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(PropertyCref));
+
+        using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, Method);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Contract.Namespaces));
+    }
+
+    [Test]
+    public void TestNonMethodInheritDocKeepsInheritedContract()
+    {
+        AssemblyContract Contract = SampleMembers.FooContract(InheritedBar());
+        string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(PropertyCref));
+
+        using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, Method);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Contract.Namespaces));
+    }
+
+    [Test]
+    public void TestNonMethodInheritDocNextToConvertedMethod()
+    {
+        const string OtherSignature = "Other(System.String)";
+
+        string Method = MethodMember($"{SampleMembers.TypeFullName}.{OtherSignature}", InheritDocTag(PropertyCref));
+        AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method, SampleMembers.BarMethod);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public void TestNonMethodInheritDocWithOtherChild()
+    {
+        string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(PropertyCref), Param(SampleMembers.ParamName));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition> or <postcondition> elements in '{SampleMembers.MethodFullName}'."]));
+    }
+
+    [Test]
+    public void TestTwoNonMethodInheritDoc()
+    {
+        string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(PropertyCref), InheritDocTag(PropertyCref));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"More than one <inheritdoc> element in '{SampleMembers.MethodFullName}'."]));
     }
 
     private static MethodContract InheritedBar()

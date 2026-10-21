@@ -383,6 +383,87 @@ internal sealed class ExtensionBlockTests
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <inheritdoc> cref '{cref}' in '{RepeatSkeletonName}'."]));
     }
 
+    [TestCase($"P:{TypeFullName}.Text")]
+    [TestCase($"T:{TypeFullName}")]
+    [TestCase($"F:{TypeFullName}.Field")]
+    [TestCase($"E:{TypeFullName}.Changed")]
+    [TestCase($"P:Ns.Other.{Grouping}.Len")]
+    public void TestSkeletonInheritsFromNonMethod(string cref)
+    {
+        Precondition HandMade = ContractBuilder.ManualPrecondition("count < 100", nameof(ArgumentOutOfRangeException), "Hand made.");
+        AssemblyContract Contract = EContract(ContractBuilder.Method(RepeatSignature, ReceiverNullPrecondition, HandMade));
+        string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag(Escape(cref)));
+
+        using TestConversion Conversion = TestConversion.Create(Contract, EType, RepeatImplementation, ReceiverMarker, Skeleton);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Contract.Namespaces));
+    }
+
+    [Test]
+    public void TestSkeletonInheritsFromNonMethodAddsNoContract()
+    {
+        string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag($"P:{TypeFullName}.Text"));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.Empty);
+    }
+
+    [Test]
+    public void TestSkeletonInheritsFromNonMethodSkipsParameterCount()
+    {
+        string Implementation = ImplementationMember("Repeat(System.String,System.Int32,System.Int32)", RepeatSkeletonName);
+        string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag($"P:{TypeFullName}.Text"));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, Implementation, ReceiverMarker, Skeleton);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.Empty);
+    }
+
+    [Test]
+    public void TestSkeletonInheritsFromNonMethodStats()
+    {
+        string[] Expected =
+        [
+            "Number of methods: 1.",
+            "Number of patterns converted: 0.",
+            "Number of patterns not converted: 0.",
+            "Number of methods for which at least one pattern was converted: 0.",
+            "Number of methods for which all patterns were converted: 0.",
+        ];
+
+        string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag($"P:{TypeFullName}.Text"));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
+        Assert.That(Conversion.Convert(), Is.True);
+        Conversion.Recorder.Clear();
+
+        Conversion.Converter.PrintStats();
+
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
+    }
+
+    [Test]
+    public void TestSkeletonInheritsFromNonMethodWithoutImplementation()
+    {
+        string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag($"P:{TypeFullName}.Text"));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ReceiverMarker, Skeleton);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Conversion.Convert(), Is.False);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"No implementation method for extension member '{RepeatSkeletonName}'."]));
+    }
+
     [Test]
     public void TestSkeletonWithInvalidParam()
     {
@@ -551,6 +632,22 @@ internal sealed class ExtensionBlockTests
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
         Assert.That(Conversion.ReadOutput().Namespaces, Is.Empty);
+    }
+
+    [Test]
+    public void TestOtherTypeExtensionPropertySkipped()
+    {
+        const string Signature = "get_Len(System.String)";
+
+        AssemblyContract Contract = EContract(ContractBuilder.Method(Signature));
+        string Method = MethodMember($"{TypeFullName}.{Signature}", InheritDocTag(Escape($"P:Ns.Other.{Grouping}.Len")));
+
+        using TestConversion Conversion = TestConversion.Create(Contract, EType, Method);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Contract.Namespaces));
     }
 
     [Test]

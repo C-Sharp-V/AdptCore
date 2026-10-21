@@ -55,5 +55,10 @@ internal sealed record DocumentedMethod
     /// Gets a value indicating whether the method is an accessor of an extension property. The default is <see langword="false"/>.
     /// </summary>
     public bool IsExtensionPropertyAccessor { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the documentation is inherited from a member that is not a method, such as a property. The default is <see langword="false"/>.
+    /// </summary>
+    public bool IsInheritedFromNonMethod { get; init; }
     #endregion
 }
