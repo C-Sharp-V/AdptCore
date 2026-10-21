@@ -334,6 +334,10 @@ public sealed partial class Converter
         documented = DocumentedException.Empty;
         isSupported = false;
 
+        // The compiler already reports an unresolved cref with warning CS1574.
+        if (Cref.StartsWith(UnresolvedPrefix, StringComparison.Ordinal))
+            return true;
+
         if (!Cref.StartsWith(TypePrefix, StringComparison.Ordinal) || !StringFormatHelper.TryParseFullTypeName(Cref[TypePrefix.Length..], out FullTypeName ExceptionType))
             return ReportError($"Invalid <exception> cref '{Cref}' in '{methodFullName}'.");
 
@@ -405,6 +409,7 @@ public sealed partial class Converter
     private const string TypePrefix = "T:";
     private const string MethodPrefix = "M:";
     private const string PropertyPrefix = "P:";
+    private const string UnresolvedPrefix = "!:";
     private const string SystemNamespace = "System";
     private const string ArgumentNullExceptionName = "ArgumentNullException";
     private const string ArgumentOutOfRangeExceptionName = "ArgumentOutOfRangeException";

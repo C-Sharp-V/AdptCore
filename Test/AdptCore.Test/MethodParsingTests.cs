@@ -128,7 +128,8 @@ internal sealed class MethodParsingTests
     [TestCase("""<exception cref="M:System.ArgumentNullException">Text.</exception>""", "M:System.ArgumentNullException")]
     [TestCase("""<exception cref="T:ArgumentNullException">Text.</exception>""", "T:ArgumentNullException")]
     [TestCase("""<exception cref="T:">Text.</exception>""", "T:")]
-    [TestCase("""<exception cref="!:System.ArgumentNullException">Text.</exception>""", "!:System.ArgumentNullException")]
+    [TestCase("""<exception cref="!System.ArgumentNullException">Text.</exception>""", "!System.ArgumentNullException")]
+    [TestCase("""<exception cref="P:System.ArgumentNullException">Text.</exception>""", "P:System.ArgumentNullException")]
     public void TestInvalidException(string exception, string cref)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, Param(SampleMembers.ParamName), exception);
@@ -145,6 +146,10 @@ internal sealed class MethodParsingTests
     [TestCase($"""<exception cref="{ArgumentNullCref}"/>""")]
     [TestCase($"""<exception cref="{ArgumentNullCref}"></exception>""")]
     [TestCase($"""<exception cref="{ArgumentNullCref}">   </exception>""")]
+    [TestCase($"""<exception cref="!:ArgumentNullException">{SampleMembers.NullDescription}</exception>""")]
+    [TestCase($"""<exception cref="!:System.ArgumentNullException">{SampleMembers.NullDescription}</exception>""")]
+    [TestCase($"""<exception cref="!:">{SampleMembers.NullDescription}</exception>""")]
+    [TestCase($"""<exception cref="!:Not a type name at all">{SampleMembers.NullDescription}</exception>""")]
     public void TestIgnoredException(string exception)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, Param(SampleMembers.ParamName), exception);
@@ -158,12 +163,13 @@ internal sealed class MethodParsingTests
         Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
     }
 
-    [Test]
-    public void TestIgnoredExceptionNextToConvertedOne()
+    [TestCase(InvalidOperationCref)]
+    [TestCase("!:ArgumentNullException")]
+    public void TestIgnoredExceptionNextToConvertedOne(string ignoredCref)
     {
         string Method = MethodMember(SampleMembers.MethodFullName,
                                      Param(SampleMembers.ParamName),
-                                     ExceptionTag(InvalidOperationCref, SampleMembers.NullDescription),
+                                     ExceptionTag(ignoredCref, SampleMembers.NullDescription),
                                      ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
