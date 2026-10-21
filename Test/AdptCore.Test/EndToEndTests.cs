@@ -42,6 +42,26 @@ internal sealed class EndToEndTests
     }
 
     [Test]
+    public void TestRealisticNonSeekableConversion()
+    {
+        using MemoryStream ExpectedStream = TestDataLoader.Load(TestDataLoader.RealisticExpected);
+        AssemblyContract Expected = ContractBuilder.FromStream(ExpectedStream);
+        using MemoryStream Documentation = TestDataLoader.Load(TestDataLoader.RealisticDocumentation);
+        string ExpectedHash = Base64Url.EncodeToString(SHA256.HashData(Documentation.ToArray()));
+
+        using TestConversion Conversion = TestConversion.FromStreams(new ChunkedStream(Documentation.ToArray(), chunkSize: 100),
+                                                                     TestDataLoader.Load(TestDataLoader.RealisticContract),
+                                                                     new ConverterOptions { Version = Version });
+        bool IsSuccess = Conversion.Convert();
+        AssemblyContract Output = Conversion.ReadOutput();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Output.Hash, Is.EqualTo(ExpectedHash));
+        Assert.That(Output.Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
     public void TestRealisticAlteredMethods()
     {
         string[] Expected =

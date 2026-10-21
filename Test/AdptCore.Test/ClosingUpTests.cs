@@ -2,7 +2,9 @@ namespace CSharpV.Adpt.Core.Test;
 
 using System;
 using System.Buffers.Text;
+using System.IO;
 using System.Security.Cryptography;
+using System.Text;
 using CSharpV.Models;
 using NUnit.Framework;
 using static CSharpV.Adpt.Core.Test.DocumentationBuilder;
@@ -23,11 +25,45 @@ internal sealed class ClosingUpTests
     }
 
     [Test]
-    public void TestHashOfWholeStream()
+    public void TestHashFromCurrentPosition()
     {
-        using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
+        byte[] Prefix = [0xFF, 0xFE, 0x00];
+        byte[] Documentation = Encoding.UTF8.GetBytes(Build(SampleMembers.FooType, SampleMembers.BarMethod));
+        string Expected = Base64Url.EncodeToString(SHA256.HashData(Documentation));
+        MemoryStream DocumentationStream = new([.. Prefix, .. Documentation]);
+
+        using TestConversion Conversion = TestConversion.FromStreams(DocumentationStream, ContractBuilder.ToStream(SampleMembers.FooContract()), ConverterOptions.Empty);
+        DocumentationStream.Position = Prefix.Length;
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Hash, Is.EqualTo(Expected));
+    }
+
+    [Test]
+    public void TestHashIncludesTrailingBytes()
+    {
+        string Document = $"{Build(SampleMembers.FooType, SampleMembers.BarMethod)}\r\n\r\n    \r\n";
+
+        using TestConversion Conversion = TestConversion.FromDocument(Document, SampleMembers.FooContract());
         string Expected = Base64Url.EncodeToString(SHA256.HashData(Conversion.DocumentationStream.ToArray()));
-        Conversion.DocumentationStream.Position = Conversion.DocumentationStream.Length / 2;
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Hash, Is.EqualTo(Expected));
+    }
+
+    [Test]
+    public void TestHashOfChunkedStream()
+    {
+        byte[] Documentation = Encoding.UTF8.GetBytes(Build(SampleMembers.FooType, SampleMembers.BarMethod));
+        string Expected = Base64Url.EncodeToString(SHA256.HashData(Documentation));
+
+        using TestConversion Conversion = TestConversion.FromStreams(new ChunkedStream(Documentation, chunkSize: 7),
+                                                                     ContractBuilder.ToStream(SampleMembers.FooContract()),
+                                                                     ConverterOptions.Empty);
         bool IsSuccess = Conversion.Convert();
 
         using IDisposable Scope = Assert.EnterMultipleScope();

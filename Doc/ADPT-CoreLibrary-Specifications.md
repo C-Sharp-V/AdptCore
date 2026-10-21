@@ -29,7 +29,7 @@ All classes are grouped in the `CSharpV.Adpt.Core` namespace.
 
 ### Versioning
 
-This is the specification of version 2.3 of the core library. It references:
+This is the specification of version 3.0 of the core library. It references:
 + Version 2.0 of the [data model][data-model-spec].
 + Version 2.0 of the [data model extensions][data-model-extensions-spec].
 
@@ -53,6 +53,8 @@ Version 2.1 accepts two constructs that previous versions report as errors (see 
 Version 2.2 skips the methods whose signature is not supported, with a warning, instead of reporting an error (see the [Method Parsing](#method-parsing) section). The other methods of the documentation file are converted. It requires no new version of the data model or of the data model extensions. A documentation file or a code contract that is accepted by version 2.1 is still accepted, and converted with the same result.
 
 Version 2.3 normalizes the explicit implementation names written in the documentation files of the .NET reference packs to the form the C# compiler writes (see the [Method Parsing](#method-parsing) section). It requires no new version of the data model or of the data model extensions: the normalized names follow the format they already accept. A documentation file or a code contract that is accepted by version 2.2 is still accepted. The methods whose name uses one of these forms, which version 2.2 skips, are now converted, and an `<inheritdoc>` element whose `cref` attribute uses one of them, which version 2.2 reports as an error, is now accepted. Other methods are converted with the same result.
+
+Version 3.0 reads the documentation stream only once, and computes its hash while parsing it (see the [Closing Up](#closing-up) section). It requires no new version of the data model or of the data model extensions. `DocumentationInputStream` no longer has to be seekable, and `Convert` no longer resets its position to 0, which breaks compatibility: the stream is read from its current position, and a client that retries after a failed call to `Convert` must rewind it first. A documentation file or a code contract that is accepted by version 2.3 is still accepted, and a documentation stream at position 0 is converted with the same result, including the same hash.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -83,7 +85,7 @@ The `ConverterFactory` class is a static class with one public method, `Create`.
 + `Options`: a set of options stored in an instance of the `ConverterOptions` class, described in the [ConverterOptions Class](#converteroptions-class).
 + `MessageCallback`: a callback, described in the [Message Callback](#message-callback).
 
-`DocumentationInputStream` must be seekable because its position is reset and it is read twice. If it is not seekable, `Create` throws `ArgumentException`.
+`DocumentationInputStream` does not have to be seekable. It is read once, from its current position to its end.
 
 It is the responsibility of the caller to ensure that data in `CodeContractInputStream` follows the data model specification of the version specified in this document.
 
@@ -198,9 +200,7 @@ Since a client could retry after a previous call to `Convert` that failed, after
 + `ConvertedMethodCount`: set to zero.
 + `FullyConvertedMethodCount`: set to zero.
 
-It is up to the client to rewind the `CodeContractInputStream` stream.
-
-The position in `DocumentationInputStream` is reset to 0.
+It is up to the client to rewind the `CodeContractInputStream` and `DocumentationInputStream` streams. If `DocumentationInputStream` is not seekable, retrying requires a new converter created with a fresh stream.
 
 The `CodeContractOutputStream` stream is truncated to a length of 0 and its position is reset to 0.
 
@@ -676,9 +676,7 @@ Note that a block without a documentation comment has no marker type. The receiv
 
 After all members have been enumerated, the pending method table must be empty. A pending method left in the table, for which no skeleton member was found, is an error.
 
-The documentation stream is reset back to position 0, then we calculate the byte-based hash from start to end using SHA256. The hash is then converted to a string in Base64URL format with no padding and the code contract is updated with this new hash.
-
-The library does not try to handle the case where the documentation stream is modified between the parsing phase and the hash calculation phase. It is the responsibility of the caller to avoid this situation.
+The hash of the documentation stream is a byte-based SHA256 hash, computed incrementally on the bytes read from the stream during parsing. Once the parsing is complete, any bytes left in the stream, such as white space after the root element, are read to its end and included in the hash. The hash therefore covers all bytes from the position of the stream when `Convert` is called to its end. It is then converted to a string in Base64URL format with no padding and the code contract is updated with this new hash.
 
 If `Version` from the `ConverterOptions` object is not empty, its content overrides the code contract version.
 

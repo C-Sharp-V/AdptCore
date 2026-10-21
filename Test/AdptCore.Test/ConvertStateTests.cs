@@ -3,6 +3,7 @@ namespace CSharpV.Adpt.Core.Test;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Xml;
 using CSharpV.Models;
 using NUnit.Framework;
 
@@ -60,6 +61,7 @@ internal sealed class ConvertStateTests
         IReadOnlyList<string> FirstInformationList = Conversion.Recorder.InformationList;
         Conversion.Recorder.IsThrowing = false;
         Conversion.ContractStream.Position = 0;
+        Conversion.DocumentationStream.Position = 0;
         bool IsSecondSuccess = Conversion.Convert();
         AssemblyContract Output = Conversion.ReadOutput();
         Conversion.Recorder.Clear();
@@ -92,15 +94,28 @@ internal sealed class ConvertStateTests
     }
 
     [Test]
-    public void TestDocumentationPositionReset()
+    public void TestDocumentationPositionNotReset()
     {
-        AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
-
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
         Conversion.DocumentationStream.Position = Conversion.DocumentationStream.Length;
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.True);
-        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+        Assert.That(Conversion.Convert, Throws.TypeOf<XmlException>());
+        Assert.That(Conversion.Recorder.ErrorList, Has.Count.EqualTo(1));
+        Assert.That(Conversion.Recorder.ErrorList[0], Does.StartWith("The documentation cannot be read: "));
+    }
+
+    [Test]
+    public void TestRetryWithoutRewindFails()
+    {
+        const string InvalidMember = """<member name="X"/>""";
+
+        using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(), InvalidMember);
+        bool IsFirstSuccess = Conversion.Convert();
+        Conversion.ContractStream.Position = 0;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsFirstSuccess, Is.False);
+        Assert.That(Conversion.Convert, Throws.TypeOf<XmlException>());
     }
 }

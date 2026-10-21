@@ -1,8 +1,6 @@
 namespace CSharpV.Adpt.Core;
 
 using System;
-using System.Buffers.Text;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using CSharpV.Models;
@@ -41,11 +39,12 @@ public sealed partial class Converter
             return false;
 
         ConversionState State = new(Contract);
+        using HashingStream Documentation = new(Inputs.DocumentationInputStream);
 
-        if (!ParseDocumentationOrReport(State) || !CheckNoPendingMethod(State))
+        if (!ParseDocumentationOrReport(State, Documentation) || !CheckNoPendingMethod(State))
             return false;
 
-        CloseUp(State);
+        CloseUp(State, Documentation.ReadToEndAndGetHash());
         JsonSerializer.Serialize(OutputStream, State.Contract, TypeInfo);
         OutputStream.Position = 0;
 
@@ -61,7 +60,6 @@ public sealed partial class Converter
         ConvertedMethodCount = 0;
         FullyConvertedMethodCount = 0;
 
-        Inputs.DocumentationInputStream.Position = 0;
         OutputStream.SetLength(0);
         OutputStream.Position = 0;
     }
@@ -115,12 +113,9 @@ public sealed partial class Converter
         return CombinedOptions.GetTypeInfo(typeof(AssemblyContract));
     }
 
-    private void CloseUp(ConversionState state)
+    private void CloseUp(ConversionState state, string hash)
     {
-        Inputs.DocumentationInputStream.Position = 0;
-        string Hash = Base64Url.EncodeToString(SHA256.HashData(Inputs.DocumentationInputStream));
-
-        state.Contract = state.Contract with { Hash = Hash };
+        state.Contract = state.Contract with { Hash = hash };
 
         if (Options.Version.Length > 0)
             state.Contract = state.Contract with { Version = Options.Version };

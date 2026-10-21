@@ -27,6 +27,21 @@ internal sealed class HelperTests
     }
 
     [Test]
+    public void TestChunkedStream()
+    {
+        using ChunkedStream Stream = new([1, 2, 3, 4, 5], chunkSize: 2);
+        byte[] Buffer = new byte[4];
+        int FirstCount = Stream.Read(Buffer, 0, Buffer.Length);
+        int SecondCount = Stream.Read(Buffer.AsSpan());
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Stream.CanSeek, Is.False);
+        Assert.That(FirstCount, Is.EqualTo(2));
+        Assert.That(SecondCount, Is.EqualTo(2));
+        Assert.That(Buffer, Is.EqualTo(new byte[] { 3, 4, 0, 0 }));
+    }
+
+    [Test]
     public void TestRecordingCallbackRecords()
     {
         const string Text = "Message";

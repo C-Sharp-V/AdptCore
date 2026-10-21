@@ -1,7 +1,10 @@
 namespace CSharpV.Adpt.Core.Test;
 
 using System;
+using System.Buffers.Text;
 using System.IO;
+using System.Security.Cryptography;
+using CSharpV.Models;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
 
@@ -84,13 +87,19 @@ internal sealed class ConverterFactoryTests
     [Test]
     public void TestNonSeekableDocumentationStream()
     {
-        using MemoryStream Documentation = DocumentationBuilder.CreateStream();
-        using NonSeekableStream NonSeekableDocumentation = new(Documentation.ToArray());
-        using MemoryStream Contract = ContractBuilder.ToStream(ContractBuilder.Assembly());
-        RecordingCallback Recorder = new();
+        using MemoryStream Documentation = DocumentationBuilder.CreateStream(SampleMembers.FooType, SampleMembers.BarMethod);
+        string ExpectedHash = Base64Url.EncodeToString(SHA256.HashData(Documentation.ToArray()));
+        AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
-        Assert.That(() => ConverterFactory.Create(NonSeekableDocumentation, Contract, ConverterOptions.Empty, Recorder.Callback),
-                    Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("documentationInputStream")
-                                            .And.Message.StartsWith("The documentation input stream must be seekable."));
+        using TestConversion Conversion = TestConversion.FromStreams(new NonSeekableStream(Documentation.ToArray()),
+                                                                     ContractBuilder.ToStream(SampleMembers.FooContract()),
+                                                                     ConverterOptions.Empty);
+        bool IsSuccess = Conversion.Convert();
+        AssemblyContract Output = Conversion.ReadOutput();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Output.Hash, Is.EqualTo(ExpectedHash));
+        Assert.That(Output.Namespaces, Is.EqualTo(Expected.Namespaces));
     }
 }

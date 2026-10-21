@@ -3,6 +3,7 @@ namespace CSharpV.Adpt.Core;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
@@ -14,11 +15,11 @@ using Microsoft.Extensions.Logging;
 /// </content>
 public sealed partial class Converter
 {
-    private bool ParseDocumentationOrReport(ConversionState state)
+    private bool ParseDocumentationOrReport(ConversionState state, Stream documentation)
     {
         try
         {
-            return ParseDocumentation(state);
+            return ParseDocumentation(state, documentation);
         }
         catch (Exception args)
         {
@@ -28,9 +29,9 @@ public sealed partial class Converter
         }
     }
 
-    private bool ParseDocumentation(ConversionState state)
+    private bool ParseDocumentation(ConversionState state, Stream documentation)
     {
-        using XmlReader Reader = XmlReader.Create(Inputs.DocumentationInputStream, ReaderSettings);
+        using XmlReader Reader = XmlReader.Create(documentation, ReaderSettings);
         bool IsSuccess = true;
 
         _ = Reader.Read();
