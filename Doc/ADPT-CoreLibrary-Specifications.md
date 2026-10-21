@@ -879,12 +879,6 @@ Sometimes the same condition is duplicated for different parameters. For example
 
 Sometimes different patterns can be associated with the same condition. And sometimes the condition is a logical AND of several independent conditions. Instead of duplicating the condition for each pattern, and to make conditions simpler, we could associate a list of patterns to a list of conditions.
 
-### Async Conversion
-
-This feature should be implemented after [Incremental Hash](#incremental-hash). Sources that benefit from async reading are usually not seekable.
-
-Since `Convert` works on streams we should use async methods to read and write data. This would require the `Convert` method to be async. For completeness the callback should be async as well.
-
 ### External Pattern List
 
 To let the list of patterns and conditions evolve without having to recompile the library, we could store them in an external file. This file would be read once by the factory (from a stream) and its content reused by each instance of the converter.
