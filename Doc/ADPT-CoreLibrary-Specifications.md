@@ -871,14 +871,6 @@ Since `Convert` works on streams we should use async methods to read and write d
 
 To let the list of patterns and conditions evolve without having to recompile the library, we could store them in an external file. This file would be read once by the factory (from a stream) and its content reused by each instance of the converter.
 
-### Support Of Other Prefixes
-
-The core library currently only supports the `T` or `M` prefixes in the `name` attribute of a `<member>` element. This support could be extended to more prefixes such as `E` and `F`.
-
-### Extension Properties
-
-Extension properties are ignored, like ordinary properties (see the [Extension Blocks](#extension-blocks) section). If properties become supported, the accessors of extension properties could be supported the same way as extension methods.
-
 ### Inheriting From Extension Members
 
 The core library only supports an `<inheritdoc>` element that names an extension member in a method of the same static class. Inheriting the documentation of an extension member from a method of another type, or from another extension member, could be supported by resolving the `cref` attribute the same way, through the pending method table.
@@ -886,10 +878,6 @@ The core library only supports an `<inheritdoc>` element that names an extension
 ### Culture Option
 
 The core library currently uses the current culture to format messages in `PrintPatterns` and `PrintStats`. The client should be able to specify which culture to use, keeping the current culture the default.
-
-### Description normalization
-
-The exception description depends on how the implementation reads the content of the `<exception>` element. We should normalize the way child tags are read, to keep the whitespace before `/>` consistent, for instance.
 
 [csharp-definition-annex-d]: https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/documentation-comments
 [csharp-definition-keywords]: https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/lexical-structure#644-keywords
