@@ -30,6 +30,8 @@ internal sealed class RecordingCallback
 
     public IReadOnlyList<string> InformationList => [.. MessageList.Where(p => p.Level == LogLevel.Information).Select(p => p.Text)];
 
+    public IReadOnlyList<string> WarningList => [.. MessageList.Where(p => p.Level == LogLevel.Warning).Select(p => p.Text)];
+
     public IReadOnlyList<string> ErrorList => [.. MessageList.Where(p => p.Level == LogLevel.Error).Select(p => p.Text)];
     #endregion
 

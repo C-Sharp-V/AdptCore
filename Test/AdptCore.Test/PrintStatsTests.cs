@@ -68,6 +68,30 @@ internal sealed class PrintStatsTests
     }
 
     [Test]
+    public void TestUnsupportedSignatureNotCounted()
+    {
+        string[] Expected =
+        [
+            "Number of methods: 1.",
+            "Number of patterns converted: 1.",
+            "Number of patterns not converted: 0.",
+            "Number of methods for which at least one pattern was converted: 1.",
+            "Number of methods for which all patterns were converted: 1.",
+        ];
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(),
+                                                                SampleMembers.FooType,
+                                                                MethodMember("Ns.Foo.Bar1()", Param(SampleMembers.ParamName), ExceptionTag(ArgumentCref, SampleMembers.UnknownDescription)),
+                                                                SampleMembers.BarMethod);
+        Assert.That(Conversion.Convert(), Is.True);
+        Conversion.Recorder.Clear();
+
+        Conversion.Converter.PrintStats();
+
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
+    }
+
+    [Test]
     public void TestEmptyDocumentation()
     {
         string[] Expected =

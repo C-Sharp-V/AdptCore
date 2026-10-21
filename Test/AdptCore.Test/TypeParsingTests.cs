@@ -110,10 +110,11 @@ internal sealed class TypeParsingTests
         string Method = MethodMember($"{typeFullName}.{methodSignature}", Param("item"));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), TypeMember(typeFullName), Method);
+        bool IsSuccess = Conversion.Convert();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported method signature in '{typeFullName}.{methodSignature}'."]));
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.WarningList, Is.EqualTo([$"Unsupported method signature in '{typeFullName}.{methodSignature}', the method is skipped."]));
     }
 
     [TestCase("Ns.Outer`1.Inner`1", "Ns", "Bar(`0,`1)")]
@@ -249,10 +250,12 @@ internal sealed class TypeParsingTests
         const string MethodFullName = $"{OuterFullName}.Inner.B(`0)";
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), TypeMember(OuterFullName), NullMethodMember(MethodFullName));
+        bool IsSuccess = Conversion.Convert();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Conversion.Convert(), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported method signature in '{MethodFullName}'."]));
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.WarningList, Is.EqualTo([$"Unsupported method signature in '{MethodFullName}', the method is skipped."]));
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.Empty);
     }
 
     [Test]

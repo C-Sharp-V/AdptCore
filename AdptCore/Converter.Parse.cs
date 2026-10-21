@@ -149,11 +149,12 @@ public sealed partial class Converter
         if (Signature.StartsWith(GroupingPrefix, StringComparison.Ordinal))
             return ParseSkeleton(state, methodFullName, member);
 
-        if (!TryParseSignature(methodFullName, Signature, state.TypeParameterCount, out int ParameterCount) ||
-            !TryParseMethodContent(methodFullName, member, state.CurrentTypeFullName, isExtensionCrefAllowed: true, out DocumentedMethod Method))
-        {
+        // A documentation file may contain names that no data model can represent without being invalid: the other methods are still converted.
+        if (!TryParseSignature(Signature, state.TypeParameterCount, out int ParameterCount))
+            return TryNotify(LogLevel.Warning, $"Unsupported method signature in '{methodFullName}', the method is skipped.");
+
+        if (!TryParseMethodContent(methodFullName, member, state.CurrentTypeFullName, isExtensionCrefAllowed: true, out DocumentedMethod Method))
             return false;
-        }
 
         if (Method.IsExtensionPropertyAccessor)
             return true;
@@ -186,14 +187,14 @@ public sealed partial class Converter
         return true;
     }
 
-    private bool TryParseSignature(string methodFullName, string signature, int typeParameterCount, out int parameterCount)
+    private static bool TryParseSignature(string signature, int typeParameterCount, out int parameterCount)
     {
         parameterCount = 0;
 
         if (signature.Length == 0 ||
             !StringFormatHelper.TryParseMethodSignature(signature, typeParameterCount, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) Parts))
         {
-            return ReportError($"Unsupported method signature in '{methodFullName}'.");
+            return false;
         }
 
         parameterCount = Parts.Parameters.Count();

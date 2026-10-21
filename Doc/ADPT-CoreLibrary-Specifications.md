@@ -29,7 +29,7 @@ All classes are grouped in the `CSharpV.Adpt.Core` namespace.
 
 ### Versioning
 
-This is the specification of version 2.1 of the core library. It references:
+This is the specification of version 2.2 of the core library. It references:
 + Version 2.0 of the [data model][data-model-spec].
 + Version 2.0 of the [data model extensions][data-model-extensions-spec].
 
@@ -49,6 +49,8 @@ It changes how conditions are merged (see the [Method Contract Merge](#method-co
 Version 2.1 accepts two constructs that previous versions report as errors (see the [Method Parsing](#method-parsing) and [Extension Blocks](#extension-blocks) sections):
 + It ignores the `<exception>` elements whose `cref` attribute the compiler could not resolve.
 + It skips the methods that inherit the documentation of a member that is not a method, such as a property.
+
+Version 2.2 skips the methods whose signature is not supported, with a warning, instead of reporting an error (see the [Method Parsing](#method-parsing) section). The other methods of the documentation file are converted. It requires no new version of the data model or of the data model extensions. A documentation file or a code contract that is accepted by version 2.1 is still accepted, and converted with the same result.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -97,7 +99,7 @@ The meaning of each property is explained in the rest of this document.
 ### Message Callback
 
 This callback is called by the library to send messages to clients when one of the `Converter` methods is executed. The callback is an `Action<LogLevel, string>` delegate:
-+ `LogLevel`: the message log level, an enum of type `Microsoft.Extensions.Logging.LogLevel`. If the library reports an error its value is `LogLevel.Error`. When sending messages that are not errors it represents the level of attention the client should take when receiving the message. The implementation uses `LogLevel.Information` but can send messages with `LogLevel.Debug` to indicate a conversion step is starting or is successful.
++ `LogLevel`: the message log level, an enum of type `Microsoft.Extensions.Logging.LogLevel`. If the library reports an error its value is `LogLevel.Error`. When sending messages that are not errors it represents the level of attention the client should take when receiving the message. The implementation uses `LogLevel.Information`, and `LogLevel.Warning` when it skips a method whose signature is not supported, but can send messages with `LogLevel.Debug` to indicate a conversion step is starting or is successful.
 + `string`: the message content.
 
 If the callback throws an exception, the library handles it depending on the method that made the call:
@@ -175,7 +177,7 @@ This section describes the execution of the `Convert` method.
 
 The documentation of this method must list the reasons for returning `false`. The reasons are:
 + The documentation input stream is valid XML (no exception is thrown while reading it) but some of its content does not match the specification in [Annex D of the C# language definition][csharp-definition-annex-d], or is not supported.
-+ A member name in the documentation input stream is not supported. The ADPT library only supports a subset of names.
++ A member name in the documentation input stream is not supported. The ADPT library only supports a subset of names. A method whose signature is not supported is skipped and does not cause the method to return `false`, but the name of its declaring type, and the name of a skeleton member of an extension block, must be supported.
 + The code contract input stream cannot be deserialized to a valid `AssemblyContract` object.
 + The callback throws an exception.
 
@@ -302,9 +304,8 @@ If the first character is `M` the member is a method.
 + The declaring type is the key of the documented type table that, followed by a dot, begins the method full name. If several keys do, the declaring type is the longest one: the others are the full names of types that contain it. Finding no such key is an error.
 + The namespace name, type name and type parameter count associated with the declaring type in the documented type table become the current namespace name, the current type name and the type parameter count. The declaring type becomes the current type full name.
 + The method signature is then the substring of the content after the current type full name with the dot discarded.
-+ Having a method signature that is empty is an error.
 + If the method signature begins with `<G>$`, the member is a skeleton member, processed as specified in the [Extension Blocks](#extension-blocks) section, and the rest of this section does not apply.
-+ The method signature must follow the format specified in [the data model specification][data-model-spec], *Method Signature* section. Having a method signature that does not meet this format is an error. When checking the method signature with `TryParseMethodSignature` the count of generic type parameters for the enclosing type is the type parameter count.
++ The method signature must follow the format specified in [the data model specification][data-model-spec], *Method Signature* section. When checking the method signature with `TryParseMethodSignature` the count of generic type parameters for the enclosing type is the type parameter count. A method signature that is empty, or that does not meet this format, is not supported: the method is skipped, as specified below.
 
 Note that the declaring type is searched in the documented type table, rather than compared with the last type read, because the C# compiler writes members in the order of the source code: a nested type and its members are written between the members of the type that contains it. For example, the following members are written in this order, and `C` is a method of ``Outer`1``:
 
@@ -316,7 +317,7 @@ Note that the declaring type is searched in the documented type table, rather th
 <member name="M:Ns.Outer`1.C">
 ```
 
-Note that the rules on the declaring type reject files where a type is not documented before its methods. This is expected, only fully documented types are supported. When the type that is not documented is nested in a documented type, the method signature that remains after the documented type contains a dot, and is rejected as specified below.
+Note that the rules on the declaring type reject files where a type is not documented before its methods. This is expected, only fully documented types are supported. When the type that is not documented is nested in a documented type, the method signature that remains after the documented type contains a dot, is not supported, and the method is skipped as specified below.
 
 Also note that the documentation file does not tell an operator or a finalizer from an ordinary method with the same name (`op_Addition`, `Finalize`). The library does not try to: such members are processed as ordinary methods.
 
@@ -330,7 +331,21 @@ The method signature format of the data model follows the format of the document
 The method signature is therefore taken as is from the `name` attribute, without conversion. As a consequence:
 + A method with such parameters, or with such a name, is processed like any other method.
 + The documentation file does not tell the `ref`, `ref readonly`, `out` and `in` modifiers apart, and neither does the library.
-+ A method signature that the data model extensions reject is an error. This includes parameters whose type is or contains a function pointer, parameter types nested deeper than the limit of the data model extensions, and arrays whose rank exceeds that of .NET.
++ A method signature that the data model extensions reject is not supported. This includes parameters whose type is or contains a function pointer, parameter types nested deeper than the limit of the data model extensions, and arrays whose rank exceeds that of .NET.
+
+A method whose signature is not supported is skipped:
++ A message is sent to the client with `LogLevel.Warning` and the following content verbatim: `Unsupported method signature in '<method>', the method is skipped.` where `<method>` is replaced with the method full name.
++ The child elements of the `<member>` element are not checked, and the rest of this section does not apply.
++ The [Valid Method Parsing](#valid-method-parsing) section does not apply: the `MethodCount` field is not incremented, the undocumented method table is not changed, and nothing is added to the code contract.
++ The conversion continues with the next member.
+
+A documentation file is written by a compiler or a tool, not by hand, and may contain names that the library cannot represent, without the file being invalid. For example:
++ The C# compiler of the .NET 10 SDK writes a method with a function pointer parameter with empty parentheses, dropping the parameter: `M:Ns.E.Initialize()` for `Initialize(delegate* unmanaged<int*, void> callback)`. Since the data model writes a method without parameters without parentheses, this signature is not supported.
++ The documentation files of the .NET reference packs contain names that the C# compiler does not write, such as the name of a method type parameter instead of its position (```Vector128.As``2(System.Runtime.Intrinsics.Vector128{T})```, ``ArraySegment`1.op_Implicit(T[])~System.ArraySegment{`0}``), or a function pointer in C# syntax (`Initialize(delegate* unmanaged{...})`). The true signature cannot be reliably recovered from such names.
+
+Since the code contract is checked for validity with the same rules, it cannot contain a method contract for a method whose signature is not supported, and leaving the undocumented method table unchanged has no effect.
+
+Note that an implementation method of an extension block (see the [Extension Blocks](#extension-blocks) section) whose signature is not supported is skipped before its `<inheritdoc>` element is read, and no pending method is created for it. If the skeleton member it inherits from has a supported signature, and no other implementation method inherits from it, the skeleton member is then an error.
 
 `<param>`, `<exception>`, `<precondition>`, `<postcondition>` and `<inheritdoc>` elements are checked for validity.
 
@@ -597,7 +612,7 @@ The `<member>` elements of extension properties themselves, with a `P:` prefix, 
 #### Skeleton Members
 
 When a method member is a skeleton member:
-+ The attribute content must be the name of an extension member, otherwise it is an error.
++ The attribute content must be the name of an extension member, otherwise it is an error. In particular, unlike a method whose signature is not supported (see the [Method Parsing](#method-parsing) section), a skeleton member whose skeleton signature is not supported is not skipped. Skeleton members are generated by the C# compiler, with names that cannot be written in source code, so an unsupported one is not expected from another tool, and skipping it would leave its pending methods unmatched.
 + `<param>`, `<exception>`, `<precondition>`, `<postcondition>` and `<inheritdoc>` elements are checked for validity as specified in the [Method Parsing](#method-parsing) section, and the declared preconditions, the declared postconditions and the inherited method signature, if any, are obtained the same way. A `cref` attribute of `<inheritdoc>` that names a member of an extension block is an error: inheriting the documentation of an extension member from another extension member is not supported.
 + If the `cref` attribute of `<inheritdoc>` names a member that is not a method, the skeleton member is skipped, as specified below.
 + The receiver name of the skeleton member is the current receiver name if the grouping type name in the name of the extension member is the current grouping type name. Otherwise, it is the empty string.

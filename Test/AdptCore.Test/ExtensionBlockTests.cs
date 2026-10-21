@@ -759,6 +759,20 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
+    public void TestSkippedImplementation()
+    {
+        const string Signature = "Repeat(System.String,System.Int32,)";
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ImplementationMember(Signature, RepeatSkeletonName), ReceiverMarker, RepeatSkeleton);
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.False);
+        Assert.That(Conversion.Recorder.WarningList, Is.EqualTo([$"Unsupported method signature in '{TypeFullName}.{Signature}', the method is skipped."]));
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"No implementation method for extension member '{RepeatSkeletonName}'."]));
+    }
+
+    [Test]
     public void TestSkeletonWithoutImplementation()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, ReceiverMarker, RepeatSkeleton);

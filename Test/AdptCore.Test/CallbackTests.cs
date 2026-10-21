@@ -22,6 +22,19 @@ internal sealed class CallbackTests
     }
 
     [Test]
+    public void TestThrowingCallbackOnWarningFailsConversion()
+    {
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, DocumentationBuilder.MethodMember("Ns.Foo.Bar()"));
+        Conversion.Recorder.IsThrowing = true;
+        bool IsSuccess = Conversion.Convert();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.False);
+        Assert.That(Conversion.Recorder.WarningList, Is.EqualTo(["Unsupported method signature in 'Ns.Foo.Bar()', the method is skipped."]));
+        Assert.That(Conversion.Converter.IsConverted, Is.False);
+    }
+
+    [Test]
     public void TestThrowingCallbackOnErrorStillFails()
     {
         const string InvalidMember = """<member name="X"/>""";

@@ -20,7 +20,7 @@ public sealed partial class Converter
     /// <para>The conversion fails, and the method returns <see langword="false"/>, if:</para>
     /// <list type="bullet">
     /// <item>The documentation input stream is valid XML, but some of its content does not match Annex D of the C# language definition, or is not supported.</item>
-    /// <item>A member name in the documentation input stream is not supported.</item>
+    /// <item>A member name in the documentation input stream is not supported, other than a method signature: such a method is skipped with a warning.</item>
     /// <item>The code contract input stream cannot be deserialized to a valid code contract.</item>
     /// <item>The message callback throws an exception.</item>
     /// </list>
