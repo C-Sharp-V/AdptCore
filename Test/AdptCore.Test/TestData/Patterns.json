@@ -1,0 +1,13 @@
+{
+  "FormatVersion": "1.0",
+  "Patterns": [
+    { "Pattern": "<paramref name=\"|P1|\"/> is null.", "Condition": "|P1| is not null" },
+    { "Pattern": "<paramref name=\"|R|\"/> is null.", "Condition": "|R| is not null" },
+    { "Pattern": "<paramref name=\"|P1|\"/> was outside the bounds of <paramref name=\"|P2|\"/>, or <paramref name=\"|P3|\"/> was negative, or the range specified by the combination of <paramref name=\"|P1|\"/> and <paramref name=\"|P3|\"/> exceed the length of <paramref name=\"|P2|\"/>.", "Condition": "|P1| >= 0 && |P3| >= 0 && |P1| + |P3| <= |P2|.Length" },
+    { "Pattern": "<paramref name=\"|P1|\"/> is outside the bounds of <paramref name=\"|P2|\"/>. -or- <paramref name=\"|P3|\"/> is negative. -or- The range specified by the combination of <paramref name=\"|P1|\"/> and <paramref name=\"|P3|\"/> exceeds the length of <paramref name=\"|P2|\"/>.", "Condition": "|P1| >= 0 && |P3| >= 0 && |P1| + |P3| <= |P2|.Length" },
+    { "Pattern": "The sum of <paramref name=\"|P1|\"/> and <paramref name=\"|P2|\"/> is larger than the <paramref name=\"|P3|\"/> length.", "Condition": "|P1| + |P2| <= |P3|.Length" },
+    { "Pattern": "<paramref name=\"|P1|\"/> or <paramref name=\"|P2|\"/> is negative.", "Condition": "|P1| >= 0 && |P2| >= 0" },
+    { "Pattern": "<paramref name=\"|P1|\"/> is negative or zero.", "Condition": "|P1| > 0" },
+    { "Pattern": "<paramref name=\"|P1|\"/> is negative, or is greater than the length of <paramref name=\"|P2|\"/>.", "Condition": "|P1| >= 0 && |P1| <= |P2|.Length" }
+  ]
+}

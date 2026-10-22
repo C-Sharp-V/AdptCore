@@ -87,8 +87,8 @@ public sealed partial class Converter
     // OrderBy is a stable sort: items with equal keys keep their existing order.
     private static ImmutableArray<Precondition> Sort(List<Precondition> preconditionList)
         => [.. preconditionList.OrderBy(ExceptionRank)
-                               .ThenBy(p => ExceptionRank(p) == OtherExceptionRank ? p.Exception.Namespace : string.Empty, StringComparer.Ordinal)
-                               .ThenBy(p => ExceptionRank(p) == OtherExceptionRank ? p.Exception.TypeName : string.Empty, StringComparer.Ordinal)
+                               .ThenBy(p => p.Exception.Namespace, StringComparer.Ordinal)
+                               .ThenBy(p => p.Exception.TypeName, StringComparer.Ordinal)
                                .ThenBy(p => p.Description.Length == 0)];
 
     private static int ExceptionRank(Precondition precondition)

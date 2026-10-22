@@ -86,7 +86,7 @@ internal sealed class ExplicitImplementationNameTests
         const string WrittenSignature = "Ns#IFoo<System#String>#Bar(System.String)";
         const string NormalizedSignature = "Ns#IFoo{System#String}#Bar(System.String)";
 
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
         string Method = MethodMember(Escape($"{SampleMembers.TypeFullName}.{WrittenSignature}"),
                                      Param(SampleMembers.ParamName),
                                      ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));

@@ -31,6 +31,10 @@ internal sealed class ConversionStateTests
         Assert.That(State.CurrentTypeName, Is.Empty);
         Assert.That(State.TypeParameterCount, Is.Zero);
         Assert.That(State.CurrentTypeFullName, Is.Empty);
+        Assert.That(State.DocumentedTypeTable, Is.Empty);
+        Assert.That(State.CurrentGroupingName, Is.Empty);
+        Assert.That(State.CurrentReceiverName, Is.Empty);
+        Assert.That(State.PendingMethodTable, Is.Empty);
     }
 
     [Test]

@@ -121,5 +121,5 @@ internal sealed class ExtensionEndToEndTests
     private static TestConversion CreateExtensions()
         => TestConversion.FromStreams(TestDataLoader.Load(TestDataLoader.ExtensionsDocumentation),
                                       ContractBuilder.ToStream(ContractBuilder.Assembly()),
-                                      new ConverterOptions { DisplayAlteredMethods = true });
+                                      new ConverterOptions { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true });
 }

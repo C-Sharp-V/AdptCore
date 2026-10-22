@@ -11,13 +11,13 @@ internal sealed class TestConversion : IDisposable
 {
     #region Init
     public static TestConversion Create(AssemblyContract contract, params IEnumerable<string> members)
-        => Create(ConverterOptions.Empty, contract, members);
+        => Create(SamplePatterns.Options, contract, members);
 
     public static TestConversion Create(ConverterOptions options, AssemblyContract contract, params IEnumerable<string> members)
         => new(DocumentationBuilder.CreateStream(members), ContractBuilder.ToStream(contract, options.JsonOptions), options);
 
     public static TestConversion FromDocument(string document, AssemblyContract contract)
-        => new(Sample.ToStream(document), ContractBuilder.ToStream(contract), ConverterOptions.Empty);
+        => new(Sample.ToStream(document), ContractBuilder.ToStream(contract), SamplePatterns.Options);
 
     public static TestConversion FromContractText(string contractText, ConverterOptions options, params IEnumerable<string> members)
         => new(DocumentationBuilder.CreateStream(members), Sample.ToStream(contractText), options);

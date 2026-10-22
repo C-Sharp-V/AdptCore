@@ -77,7 +77,7 @@ internal sealed class ClosingUpTests
     {
         const string Version = "2.0.0";
 
-        ConverterOptions Options = new() { Version = Version };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, Version = Version };
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -224,7 +224,7 @@ internal sealed class ClosingUpTests
     [Test]
     public async Task TestDisplayAlteredMethods()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -241,7 +241,7 @@ internal sealed class ClosingUpTests
         const string MethodFullName = "Ns.Foo`1.Bar``1(`0,``0)";
         const string Description = """<paramref name="first" /> is null.""";
 
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
         string Method = MethodMember(MethodFullName, Param("first"), Param("second"), ExceptionTag(ArgumentNullCref, Description));
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), TypeMember(TypeFullName), Method);
@@ -255,7 +255,7 @@ internal sealed class ClosingUpTests
     [Test]
     public async Task TestDisplayAlteredInheritedMethod()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag("M:Ns.IBase.Bar(System.String)"));
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, Method);
@@ -269,7 +269,7 @@ internal sealed class ClosingUpTests
     [Test]
     public async Task TestNoDisplayWhenUnchanged()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(SampleMembers.BarContract), SampleMembers.FooType, SampleMembers.BarMethod);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -284,7 +284,7 @@ internal sealed class ClosingUpTests
     {
         const string BaseCref = "M:Ns.IBase.Bar(System.String)";
 
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
         MethodContract Inherited = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMethodName("Ns", "IBase", SampleMembers.MethodSignature));
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(BaseCref));
 
@@ -299,7 +299,7 @@ internal sealed class ClosingUpTests
     [Test]
     public async Task TestDisplayWhenGeneratedConditionRemoved()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(SampleMembers.BarContract), SampleMembers.FooType, SampleMembers.BarUnknownMethod);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -312,7 +312,7 @@ internal sealed class ClosingUpTests
     [Test]
     public async Task TestNoDisplayWhenManualConditionKept()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
         Precondition HandMade = ContractBuilder.ManualPrecondition("text.Length > 0", nameof(ArgumentException), "Hand made.");
         AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method(SampleMembers.MethodSignature, HandMade));
 
@@ -327,7 +327,7 @@ internal sealed class ClosingUpTests
     [Test]
     public async Task TestDisplayWhenExactCopyAdopted()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
         Precondition Copy = ContractBuilder.ManualPrecondition(SampleMembers.NullCondition, nameof(ArgumentNullException), SampleMembers.NullDescription);
         AssemblyContract Contract = SampleMembers.FooContract(ContractBuilder.Method(SampleMembers.MethodSignature, Copy));
 
@@ -342,7 +342,7 @@ internal sealed class ClosingUpTests
     [Test]
     public async Task TestNoDisplayOnSecondConversion()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
 
         using TestConversion First = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
         Assert.That(await First.ConvertAsync().ConfigureAwait(false), Is.True);
@@ -359,7 +359,7 @@ internal sealed class ClosingUpTests
     [Test]
     public async Task TestNoDisplayWhenNotAdded()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarUnknownMethod);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);

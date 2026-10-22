@@ -53,7 +53,7 @@ internal sealed class ConvertStateTests
                                                              DocumentationBuilder.Param(SampleMembers.ParamName),
                                                              DocumentationBuilder.ExceptionTag(DocumentationBuilder.ArgumentNullCref, SampleMembers.NullDescription));
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract, ContractBuilder.Method(BazSignature, SampleMembers.NullPrecondition));
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod, BazMethod);
         Conversion.Recorder.IsThrowing = true;

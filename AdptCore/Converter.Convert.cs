@@ -70,7 +70,6 @@ public sealed partial class Converter
         ConvertedMethodCount = 0;
         FullyConvertedMethodCount = 0;
 
-        QueuedMessageList.Clear();
         OutputStream.SetLength(0);
         OutputStream.Position = 0;
     }

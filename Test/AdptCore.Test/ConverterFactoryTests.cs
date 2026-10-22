@@ -95,7 +95,7 @@ internal sealed class ConverterFactoryTests
 
         using TestConversion Conversion = TestConversion.FromStreams(new NonSeekableStream(Documentation.ToArray()),
                                                                      ContractBuilder.ToStream(SampleMembers.FooContract()),
-                                                                     ConverterOptions.Empty);
+                                                                     SamplePatterns.Options);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
         AssemblyContract Output = Conversion.ReadOutput();
 

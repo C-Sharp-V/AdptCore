@@ -16,10 +16,12 @@ The library contains everything that is necessary to perform the conversion.
 
 ## Architecture
 
-The library provides three classes:
+The library provides the following classes:
 + `ConverterFactory`: this class is used to create instances of `Converter`.
 + `Converter`: this class performs the conversion for one set of file streams.
 + `ConverterOptions`: this class holds the options of a conversion.
++ `PatternFile` and `PatternEntry`: these classes hold the content of a pattern file, as read from a stream.
++ `PatternList`: this class holds a checked list of patterns, used by the conversion.
 
 All classes representing objects manipulated by the ADPT are imported from the data model package, specified in [this document][data-model-spec].
 
@@ -61,12 +63,12 @@ Version 3.0 makes the conversion async, reads the documentation stream only once
 
 A documentation file or a code contract that is accepted by version 2.3 is still accepted, and a documentation stream at position 0 is converted with the same result, including the same hash.
 
-Version 4.0 makes patterns independent of the position of the parameters in the method (see the [Converting Exceptions To Preconditions](#converting-exceptions-to-preconditions) section). It requires no new version of the data model or of the data model extensions. It breaks compatibility:
+Version 4.0 makes patterns independent of the position of the parameters in the method (see the [Converting Exceptions To Preconditions](#converting-exceptions-to-preconditions) section), and moves the list of known patterns out of the library (see the [Pattern Lists](#pattern-lists) section). It requires no new version of the data model or of the data model extensions. It breaks compatibility:
 + In a pattern, `|Pn|` no longer designates the nth parameter of the method, but the nth distinct parameter referenced in the exception description, in order of first appearance. The positional form is dropped.
-+ The known patterns are written in canonical form, and renumbered accordingly. The two rows for `is null` on the first and the second parameter are now a single row.
 + `EncounteredPatternTable` holds patterns in canonical form: the same sentence written for different parameters is one pattern. The messages sent by `PrintPatternsAsync` change accordingly.
++ The library no longer has a built-in list of known patterns. The known patterns are given by the client, in the new `ConverterOptions.Patterns` property, as a `PatternList` object, created from a pattern file with the new `PatternFile` and `PatternList` classes. With the default options, the list is empty and no exception is converted.
 
-A documentation file or a code contract that is accepted by version 3.0 is still accepted. An exception description that version 3.0 converts is converted to the same condition. A description that refers to parameters at other positions than the ones a known pattern of version 3.0 expected, such as a null check on the third parameter, is now converted as well.
+A documentation file or a code contract that is accepted by version 3.0 is still accepted. With a list that contains the known patterns of version 3.0, renumbered in canonical form, an exception description that version 3.0 converts is converted to the same condition. A description that refers to parameters at other positions than the ones a known pattern of version 3.0 expected, such as a null check on the third parameter, is now converted as well.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -109,8 +111,11 @@ This class is public and only contains properties. All properties are set when a
 + `Version`: A string that can be the empty string.
 + `DisplayAlteredMethods`: a boolean value.
 + `JsonOptions`: an optional `System.Text.Json.JsonSerializerOptions` object. **This member can be null**.
++ `Patterns`: a `PatternList` object, described in the [Pattern Lists](#pattern-lists) section. Its default value is `PatternList.Empty`. Setting it to `null` throws `ArgumentNullException`.
 
 The meaning of each property is explained in the rest of this document.
+
+A `PatternList` object is immutable: a client creates it once, and can use it in the options of several converters, including converters that run concurrently.
 
 ### Message Callback
 
@@ -126,6 +131,120 @@ The callback fails if it throws an exception, or if the task it returns complete
 + `PrintPatternsAsync`: the exception is not caught.
 + `PrintStatsAsync`: the exception is not caught.
 + `Dispose`: N/A, this method must not call the callback.
+
+## Pattern Lists
+
+A pattern list associates patterns with conditions. The conversion compares the pattern obtained from each exception description with the patterns of the list in `ConverterOptions.Patterns`, as specified in the [Converting Exceptions To Preconditions](#converting-exceptions-to-preconditions) section. These patterns are called the known patterns.
+
+The library has no built-in list: the known patterns are given by the client. A pattern list is usually read from a pattern file, in two steps:
++ `PatternFile.LoadAsync` reads the file, and returns its content without checking it. It throws if the file cannot be read as a pattern file.
++ `PatternList.TryCreate` normalizes and checks this content, reports each problem found to a callback, and returns a `PatternList` object if there is none.
+
+### Pattern File Format
+
+A pattern file is a JSON document, encoded in UTF-8, with or without a byte order mark. For example:
+
+```json
+{
+  "FormatVersion": "1.0",
+  "Patterns": [
+    { "Pattern": "<paramref name=\"|P1|\"/> is null.", "Condition": "|P1| is not null" },
+    { "Pattern": "<paramref name=\"|P1|\"/> or <paramref name=\"|P2|\"/> is negative.", "Condition": "|P1| >= 0 && |P2| >= 0" }
+  ]
+}
+```
+
+The root is an object with two properties:
++ `FormatVersion`: a string, the version of the format. The format specified here is version 1.0, and the only supported value is `"1.0"`.
++ `Patterns`: an array, possibly empty, of objects called entries.
+
+Each entry is an object with two properties, both strings:
++ `Pattern`: the pattern, written as `PrintPatternsAsync` prints it (see the [Printing Patterns](#printing-patterns) section), so that it can be copied from its output. Parameters are written `<paramref name="|Pn|"/>`, where `n` is a number greater than zero, and the receiver `<paramref name="|R|"/>`. The numbers can be written in any order: they are renumbered when the list is created.
++ `Condition`: the condition, a C# boolean expression in which `|Pn|` and `|R|` stand for the parameters and the receiver referenced in the pattern.
+
+Property names are case-sensitive. A missing property, a property that is not listed above, a property that appears more than once in the same object, and a value of the wrong type, including `null`, are errors. Comments (`//` and `/* */`) and a comma after the last item of an object or an array are allowed.
+
+### `PatternFile` And `PatternEntry` Classes
+
+These classes are public and only contain properties. All properties are set when an instance is created, and cannot be modified later.
+
+The `PatternFile` class has the following properties:
++ `FormatVersion`: a string. Its default value is the empty string.
++ `Patterns`: an immutable array of `PatternEntry` objects. Its default value is an empty array, and a default `ImmutableArray` value is replaced with an empty array.
+
+The `PatternEntry` class has the following properties:
++ `Pattern`: a string. Its default value is the empty string.
++ `Condition`: a string. Its default value is the empty string.
+
+Setting a string property to `null` throws `ArgumentNullException`. A static `PatternFile.Empty` instance has the default values.
+
+These classes hold the content of a pattern file as it is read: any value is accepted, and nothing is normalized or checked. A client can also create a `PatternFile` object in code, without a file.
+
+#### `LoadAsync` Method
+
+`PatternFile.LoadAsync` is a static method that reads a pattern file. It takes the following parameters:
++ `Stream`: the stream containing the pattern file.
++ An optional cancellation token, whose default value is `CancellationToken.None`.
+
+It returns a `Task<PatternFile>`. As for the async methods of `Converter`, the exceptions it throws, including those of the validation of arguments, are stored in the returned task.
+
+The stream does not have to be seekable. It is read once, from its current position to its end, and is not disposed. Its content is deserialized with `System.Text.Json`, with options set by the library: `ConverterOptions.JsonOptions` does not apply.
+
+The method throws:
++ `ArgumentNullException` if `Stream` is `null`.
++ `JsonException` if the content is not valid JSON, or does not follow the format specified in the [Pattern File Format](#pattern-file-format) section. The message gives the location of the error, as `System.Text.Json` writes it.
++ `JsonException` if the root is `null`. The message is `The pattern file is null.`
++ `JsonException` if `FormatVersion` is not `"1.0"`. The message is `Unsupported pattern file format version '<version>'.`, where `<version>` is replaced with the value of `FormatVersion`.
++ `JsonException` if an entry is `null`. The message is `Patterns[<index>]: the entry is null.`, where `<index>` is replaced with the index of the first `null` entry, starting at zero and formatted with the invariant culture. `System.Text.Json` does not report this case itself, since it does not apply nullable annotations to the items of a collection.
+
+These checks are made in this order, and the first that fails throws.
+
+Exceptions thrown when reading the stream are not caught. A cancellation throws `OperationCanceledException`, as specified in the [Cancellation](#cancellation) section.
+
+The values of the entries are not checked: an empty pattern, for instance, is not an error at this step.
+
+### `PatternList` Class
+
+This class is public. A `PatternList` object is immutable, and always valid: its entries have been normalized and checked as specified below. A static `PatternList.Empty` instance holds no entry.
+
+It has one property, `Count`, the number of entries.
+
+#### `TryCreate` Method
+
+`PatternList.TryCreate` is a static method that creates a pattern list from the content of a pattern file. It takes the following parameters:
++ `File`: a `PatternFile` object.
++ `ReportProblem`: an `Action<string>` callback, called with a message for each problem found.
++ `List`: an `out` parameter, the created list.
+
+The method normalizes then checks each entry of `File.Patterns`, in order, and reports each problem found to `ReportProblem`: all the problems of an entry are reported, in the order of the checks below, before those of the next entry. It never throws for an invalid entry. If the callback throws, the exception is not caught.
+
+If no problem is found, the method returns `true`, and `List` holds the normalized entries, in the order of `File.Patterns`. Otherwise it returns `false`, and `List` is `PatternList.Empty`. An empty `Patterns` array is not a problem: the method returns `true` and an empty list.
+
+`File.FormatVersion` is not checked: `LoadAsync` has already done it, and a `PatternFile` created in code does not need one.
+
+#### Normalization
+
+In this section, a placeholder is either `|R|`, or `|Pn|` where `n` is a decimal number greater than zero, written without leading zeros.
+
+Each entry that is not `null` is normalized as follows:
++ The pattern is trimmed, then processed as an exception description in the [Converting Exceptions To Preconditions](#converting-exceptions-to-preconditions) section, up to the formatting normalization included. The parameters are the placeholders of the form `|Pn|` that are the name of a `<paramref>` element of the pattern, and the receiver is `|R|`. As a consequence, these `<paramref>` elements are written `<paramref name="|Pn|"/>`, the numbers follow the order of first appearance, the `<see langword>` elements of supported keywords are replaced, and whitespace is normalized. The result is the normalized pattern, in canonical form, and each placeholder `|Pn|` of the original pattern is assigned a new number.
++ The condition is trimmed, and each occurrence of a placeholder `|Pn|` that was assigned a new number is replaced with the placeholder of this number. All occurrences are replaced at once: a placeholder written by a replacement is not replaced again. `|R|` is unchanged. Other whitespace in the condition is kept, since it can be part of a string literal.
+
+For example, the entry with pattern `<paramref name="|P2|" /> is greater than <paramref name="|P1|"/>.` and condition `|P2| <= |P1|` is normalized to the pattern `<paramref name="|P1|"/> is greater than <paramref name="|P2|"/>.` and the condition `|P1| <= |P2|`.
+
+#### Checks
+
+Each entry is checked as follows. Each failed check is a problem, reported with the message given, where `<index>` is replaced with the index of the entry in `File.Patterns`, starting at zero and formatted with the invariant culture:
++ The entry must not be `null`: `Patterns[<index>]: the entry is null.` A `PatternFile` object created in code can contain a `null` entry, unlike one returned by `LoadAsync`. Such an entry is not normalized, and the other checks are not made for it.
++ The normalized pattern must not be empty: `Patterns[<index>]: the pattern is empty.`
++ The normalized condition must not be empty: `Patterns[<index>]: the condition is empty.`
++ If the normalized pattern is not empty, each placeholder of the condition must be in the pattern. A placeholder `|Pn|` is in the pattern if it was assigned a new number, and `|R|` if the normalized pattern contains `<paramref name="|R|"/>`. Each placeholder that is not is reported once, in order of first appearance in the condition, as written in the file: `Patterns[<index>]: the condition uses '<placeholder>', which is not in the pattern.`
++ If the normalized pattern is not empty, it must be different from the normalized pattern of each previous entry: `Patterns[<index>]: the pattern is the same as in Patterns[<first>].`, where `<first>` is replaced with the index of the first entry with the same normalized pattern.
+
+The following are not checked:
++ The condition is not validated as C# code, as in the data model extensions.
++ A placeholder of the pattern that the condition does not use is not a problem.
++ A `<paramref>` element whose name is not a placeholder is kept as is. Such a pattern only matches a description that references the same name, which is then neither a parameter nor the receiver. Since such an element is not normalized, in the pattern or in the description, it must be written as `PrintPatternsAsync` prints it: `<paramref name="other" />`, with the space that the documentation file has before `/>`.
 
 ## `Converter` Class
 
@@ -688,7 +807,7 @@ The exceptions, the declared preconditions, the declared postconditions and the 
 
 The pending method is then processed as specified in the [Valid Method Parsing](#valid-method-parsing) section, from the search in the code contract onward, using the namespace name, type name, type full name and method signature of the pending method instead of the current values. This includes the [Method Contract Merge](#method-contract-merge) and the [After Merge](#after-merge) sections, except that we don't loop to consider the next member until all pending methods of the list have been processed. In particular, when the skeleton member has explicit documentation, `InheritDoc` is set to `null` in the method contract of the implementation method, and the message sent when `DisplayAlteredMethods` is `true` names the implementation method.
 
-For example, the documentation file in the [Documentation File Format](#documentation-file-format) section produces:
+For example, with known patterns that include `<paramref name="|R|"/> is null.` with the condition `|R| is not null`, `<paramref name="|P1|"/> is null.` with the condition `|P1| is not null`, and `<paramref name="|P1|"/> is negative or zero.` with the condition `|P1| > 0`, the documentation file in the [Documentation File Format](#documentation-file-format) section produces:
 + For `Repeat(System.String,System.Int32)`, the receiver `s` and the parameter `count`, and the preconditions `s is not null` and `count > 0`, from the patterns `<paramref name="|R|"/> is null.` and `<paramref name="|P1|"/> is negative or zero.`.
 + For `Make(System.String)`, the parameter `value`, and the precondition `value is not null`.
 + Nothing for `get_Len(System.String)`.
@@ -802,31 +921,18 @@ Once `paramref` and `see langword` have been replaced, formatting is normalized:
 + All contiguous occurrences of whitespace are replaced with a single whitespace.
 + The result is trimmed on both sides.
 
-The result is a (normalized) sentence, now called a pattern, that is compared to a list of known patterns, each pattern being associated to a condition.
+The result is a (normalized) sentence, now called a pattern, that is compared to the known patterns, the patterns of the list in `ConverterOptions.Patterns`, each pattern being associated to a condition (see the [Pattern Lists](#pattern-lists) section).
 
-A pattern is in canonical form when the numbers of its `|Pn|` placeholders, taken in order of first appearance, are 1, 2, 3 and so on, without gaps. A pattern obtained from a description is in canonical form, unless the description contains a placeholder such as `<paramref name="|P2|"/>` literally. The known patterns are written in canonical form: a known pattern that is not could never match.
+A pattern is in canonical form when the numbers of its `|Pn|` placeholders, taken in order of first appearance, are 1, 2, 3 and so on, without gaps. A pattern obtained from a description is in canonical form, unless the description contains a placeholder as text, such as `|P2|`. Note that a `<paramref>` element whose name is a placeholder, such as `<paramref name="|P2|"/>`, is neither a parameter nor the receiver: it is not replaced, and keeps the space that the documentation file has before `/>`, so it never matches a known pattern. The known patterns are in canonical form, since `PatternList.TryCreate` renumbers them.
 
-A known pattern that contains `|R|` is only considered if there is a receiver. Without a receiver, a description cannot produce such a pattern unless it contains `<paramref name="|R|"/>` literally, and this rule keeps the result of a conversion without receiver the same as in version 1.2. Likewise, a known pattern that contains `|Pn|` is only considered if a parameter was assigned to number `n`.
+A known pattern that contains `|R|` is only considered if there is a receiver. Without a receiver, a description can only produce such a pattern if it contains `|R|` as text, for a known pattern such as `|R| is wrong.`, and this rule keeps the result of a conversion without receiver the same as in version 1.2. Likewise, a known pattern that contains `|Pn|` is only considered if a parameter was assigned to number `n`.
 
 If a match is found, the `ConvertedPatternCount` field is incremented.
 
 In any case, whether a match is found or not, `EncounteredPatternTable` is updated. If the pattern already exists in `EncounteredPatternTable` we increment its count; otherwise, we add the pattern to that table, with the initial count value set to one. Since a pattern does not depend on the position of the parameters, the same sentence written for different parameters, such as `<paramref name="text"/> is null.` and `<paramref name="buffer"/> is null.`, is one pattern, counted twice.
 
-The table below provides the list of known patterns and their associated condition.
-
-| Pattern | Condition |
-| ------- | --------- |
-| `<paramref name="\|P1\|"/> is null.` | `\|P1\| is not null` |
-| `<paramref name="\|R\|"/> is null.` | `\|R\| is not null` |
-| `<paramref name="\|P1\|"/> was outside the bounds of <paramref name="\|P2\|"/>, or <paramref name="\|P3\|"/> was negative, or the range specified by the combination of <paramref name="\|P1\|"/> and <paramref name="\|P3\|"/> exceed the length of <paramref name="\|P2\|"/>.` | `\|P1\| >= 0 && \|P3\| >= 0 && \|P1\| + \|P3\| <= \|P2\|.Length` |
-| `<paramref name="\|P1\|"/> is outside the bounds of <paramref name="\|P2\|"/>. -or- <paramref name="\|P3\|"/> is negative. -or- The range specified by the combination of <paramref name="\|P1\|"/> and <paramref name="\|P3\|"/> exceeds the length of <paramref name="\|P2\|"/>.` | `\|P1\| >= 0 && \|P3\| >= 0 && \|P1\| + \|P3\| <= \|P2\|.Length` |
-| `The sum of <paramref name="\|P1\|"/> and <paramref name="\|P2\|"/> is larger than the <paramref name="\|P3\|"/> length.` | `\|P1\| + \|P2\| <= \|P3\|.Length` |
-| `<paramref name="\|P1\|"/> or <paramref name="\|P2\|"/> is negative.` | `\|P1\| >= 0 && \|P2\| >= 0` |
-| `<paramref name="\|P1\|"/> is negative or zero.` | `\|P1\| > 0` |
-| `<paramref name="\|P1\|"/> is negative, or is greater than the length of <paramref name="\|P2\|"/>.` | `\|P1\| >= 0 && \|P1\| <= \|P2\|.Length` |
-
-If the pattern matches one of them, we take the corresponding condition and generate a new `Precondition` object:
-+ The `Condition` member is the condition found when looking for the pattern. Any occurrence of `|Pn|` is replaced with the name of the parameter assigned to number `n`, and any occurrence of `|R|` with the receiver name. For example, if the description is `<paramref name="buffer"/> is null.`, the pattern `<paramref name="|P1|"/> is null.` is found and the condition reads `buffer is not null`, whatever the position of `buffer` among the parameters of the method. When the parameter or receiver name is a keyword, as listed by the `keyword` production in the [*Keywords* section of the C# language definition][csharp-definition-keywords], the substitution adds a `@` prefix: if the parameter name is `class` then the resulting condition is `@class is not null`. Contextual keywords are not prefixed.
+If the pattern matches a known pattern, we take the corresponding condition and generate a new `Precondition` object:
++ The `Condition` member is the condition found when looking for the pattern. Any occurrence of `|Pn|` is replaced with the name of the parameter assigned to number `n`, and any occurrence of `|R|` with the receiver name. For example, if the description is `<paramref name="buffer"/> is null.`, and the known patterns include `<paramref name="|P1|"/> is null.` with the condition `|P1| is not null`, this pattern is found and the condition reads `buffer is not null`, whatever the position of `buffer` among the parameters of the method. When the parameter or receiver name is a keyword, as listed by the `keyword` production in the [*Keywords* section of the C# language definition][csharp-definition-keywords], the substitution adds a `@` prefix: if the parameter name is `class` then the resulting condition is `@class is not null`. Contextual keywords are not prefixed.
 + The `Exception` member is the exception type.
 + The `Description` member is the exception description, before any replacement.
 + The `Source` member is `ConditionSource.Inferred`.

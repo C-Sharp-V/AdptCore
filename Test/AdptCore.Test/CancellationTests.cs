@@ -28,7 +28,7 @@ internal sealed class CancellationTests
     [Test]
     public async Task TestCanceledBetweenMembers()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
         using CancellationTokenSource Source = new();
         string BazMethod = DocumentationBuilder.MethodMember($"{SampleMembers.TypeFullName}.Baz(System.String)",
                                                              DocumentationBuilder.Param(SampleMembers.ParamName),
@@ -47,7 +47,7 @@ internal sealed class CancellationTests
     [Test]
     public async Task TestCanceledByCallback()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
         using CancellationTokenSource Source = new();
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
@@ -95,7 +95,7 @@ internal sealed class CancellationTests
     [Test]
     public async Task TestCallbackOperationCanceledWithoutCancellation()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
 
         using MemoryStream Documentation = DocumentationBuilder.CreateStream(SampleMembers.FooType, SampleMembers.BarMethod);
         using MemoryStream Contract = ContractBuilder.ToStream(ContractBuilder.Assembly());
@@ -110,7 +110,7 @@ internal sealed class CancellationTests
         const string Message = "Not a cancellation.";
 
         JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(new OperationCanceledException(Message)) } };
-        ConverterOptions Options = new() { JsonOptions = JsonOptions };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, JsonOptions = JsonOptions };
 
         using TestConversion Conversion = TestConversion.FromContractText("{}", Options, SampleMembers.FooType);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -149,7 +149,7 @@ internal sealed class CancellationTests
     [Test]
     public async Task TestCallbackReceivesToken()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
         using CancellationTokenSource Source = new();
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);

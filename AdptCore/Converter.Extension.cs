@@ -68,6 +68,7 @@ public sealed partial class Converter
         if (state.PendingMethodTable.Count == 0)
             return true;
 
+        // Stryker disable once Linq : the table is not empty, so FirstOrDefault returns the same entry as First.
         (string ExtensionMemberName, List<PendingMethod> PendingList) = state.PendingMethodTable.First();
         MethodLocation Location = PendingList[0].Location;
 
@@ -104,80 +105,92 @@ public sealed partial class Converter
     private static bool TryParseMarkerName(string typeFullName, string name, out string groupingName)
     {
         int GroupingStart = typeFullName.Length + 1;
+
+        if (TryReadGroupingName(name, GroupingStart, out string Grouping, out _))
+        {
+            int MarkerStart = GroupingStart + Grouping.Length + 1;
+
+            if (HasCharAt(name, MarkerStart - 1, NameSeparator) && name.AsSpan(MarkerStart).StartsWith(MarkerPrefix, StringComparison.Ordinal))
+            {
+                int HashStart = MarkerStart + MarkerPrefix.Length;
+                int HashEnd = SkipAsciiLettersOrDigits(name, HashStart);
+
+                if (HashEnd != HashStart && HashEnd == name.Length)
+                {
+                    groupingName = Grouping;
+                    return true;
+                }
+            }
+        }
+
+        // Stryker disable once String : the caller doesn't read the grouping name when the name is not a marker.
         groupingName = string.Empty;
-
-        if (!TryReadGroupingName(name, GroupingStart, out string Grouping, out _))
-            return false;
-
-        int MarkerStart = GroupingStart + Grouping.Length + 1;
-
-        if (!HasCharAt(name, MarkerStart - 1, NameSeparator) || !name.AsSpan(MarkerStart).StartsWith(MarkerPrefix, StringComparison.Ordinal))
-            return false;
-
-        int HashStart = MarkerStart + MarkerPrefix.Length;
-        int HashEnd = SkipAsciiLettersOrDigits(name, HashStart);
-
-        if (HashEnd == HashStart || HashEnd != name.Length)
-            return false;
-
-        groupingName = Grouping;
-        return true;
+        return false;
     }
 
     // The caller has checked that the name begins with the type full name and a dot.
     private static bool TryParseExtensionMemberName(string typeFullName, string name, out string groupingName, out int parameterCount)
     {
         int GroupingStart = typeFullName.Length + 1;
-        groupingName = string.Empty;
         parameterCount = 0;
 
-        if (!TryReadGroupingName(name, GroupingStart, out string Grouping, out int Arity))
-            return false;
-
-        int SignatureStart = GroupingStart + Grouping.Length + 1;
-
-        if (!HasCharAt(name, SignatureStart - 1, NameSeparator))
-            return false;
-
-        string Signature = name[SignatureStart..];
-
-        if (Signature.Length == 0 ||
-            !StringFormatHelper.TryParseMethodSignature(Signature, Arity, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) Parts))
+        if (TryReadGroupingName(name, GroupingStart, out string Grouping, out int Arity))
         {
-            return false;
+            int SignatureStart = GroupingStart + Grouping.Length + 1;
+
+            if (HasCharAt(name, SignatureStart - 1, NameSeparator))
+            {
+                string Signature = name[SignatureStart..];
+
+                if (Signature.Length != 0 &&
+                    StringFormatHelper.TryParseMethodSignature(Signature, Arity, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) Parts))
+                {
+                    groupingName = Grouping;
+                    parameterCount = Parts.Parameters.Count();
+                    return true;
+                }
+            }
         }
 
-        groupingName = Grouping;
-        parameterCount = Parts.Parameters.Count();
-        return true;
+        // Stryker disable once String : the callers don't read the grouping name when the method returns false.
+        groupingName = string.Empty;
+        return false;
     }
 
     // Reads "<G>$" followed by one or more ASCII letters or digits, and an optional arity: "`" followed by a number greater than zero with no leading zero.
     private static bool TryReadGroupingName(string text, int start, out string groupingName, out int arity)
     {
-        groupingName = string.Empty;
         arity = 0;
 
-        if (!text.AsSpan(start).StartsWith(GroupingPrefix, StringComparison.Ordinal))
-            return false;
-
-        int HashStart = start + GroupingPrefix.Length;
-        int End = SkipAsciiLettersOrDigits(text, HashStart);
-
-        if (End == HashStart)
-            return false;
-
-        if (HasCharAt(text, End, ArityMarker))
+        if (text.AsSpan(start).StartsWith(GroupingPrefix, StringComparison.Ordinal))
         {
-            int ArityStart = End + 1;
-            End = SkipAsciiDigits(text, ArityStart);
+            int HashStart = start + GroupingPrefix.Length;
+            int End = SkipAsciiLettersOrDigits(text, HashStart);
 
-            if (!TryParseArity(text.AsSpan(ArityStart, End - ArityStart), out arity))
-                return false;
+            if (End != HashStart)
+            {
+                bool IsArityInvalid = false;
+
+                if (HasCharAt(text, End, ArityMarker))
+                {
+                    int ArityStart = End + 1;
+                    End = SkipAsciiDigits(text, ArityStart);
+
+                    if (!TryParseArity(text.AsSpan(ArityStart, End - ArityStart), out arity))
+                        IsArityInvalid = true;
+                }
+
+                if (!IsArityInvalid)
+                {
+                    groupingName = text[start..End];
+                    return true;
+                }
+            }
         }
 
-        groupingName = text[start..End];
-        return true;
+        // Stryker disable once String : the callers don't read the grouping name when the method returns false.
+        groupingName = string.Empty;
+        return false;
     }
 
     private static bool TryParseArity(ReadOnlySpan<char> text, out int arity)

@@ -154,7 +154,7 @@ internal sealed class ContractDeserializationTests
     public async Task TestJsonOptionsUsedForInputAndOutput()
     {
         JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
-        ConverterOptions Options = new() { JsonOptions = JsonOptions };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, JsonOptions = JsonOptions };
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
@@ -174,7 +174,7 @@ internal sealed class ContractDeserializationTests
     public async Task TestFailingReadConverter()
     {
         JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(new NotSupportedException("Read failure.")) } };
-        ConverterOptions Options = new() { JsonOptions = JsonOptions };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, JsonOptions = JsonOptions };
 
         using TestConversion Conversion = TestConversion.FromContractText(ContractBuilder.ToText(SampleMembers.FooContract()), Options, SampleMembers.FooType);
 
@@ -187,7 +187,7 @@ internal sealed class ContractDeserializationTests
     public async Task TestOutOfMemoryDuringDeserialization()
     {
         JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(new InsufficientMemoryException()) } };
-        ConverterOptions Options = new() { JsonOptions = JsonOptions };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, JsonOptions = JsonOptions };
 
         using TestConversion Conversion = TestConversion.FromContractText(ContractBuilder.ToText(SampleMembers.FooContract()), Options, SampleMembers.FooType);
 
@@ -198,7 +198,7 @@ internal sealed class ContractDeserializationTests
     public async Task TestFailingWriteConverter()
     {
         JsonSerializerOptions JsonOptions = new() { Converters = { new FaultyContractConverter(readException: null) } };
-        ConverterOptions Options = new() { JsonOptions = JsonOptions };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, JsonOptions = JsonOptions };
 
         using TestConversion Conversion = TestConversion.FromContractText(ContractBuilder.ToText(SampleMembers.FooContract()), Options, SampleMembers.FooType);
 
@@ -209,7 +209,7 @@ internal sealed class ContractDeserializationTests
     public async Task TestJsonOptionsNotModified()
     {
         JsonSerializerOptions JsonOptions = new();
-        ConverterOptions Options = new() { JsonOptions = JsonOptions };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, JsonOptions = JsonOptions };
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -223,7 +223,7 @@ internal sealed class ContractDeserializationTests
     [Test]
     public async Task TestReadOnlyJsonOptions()
     {
-        ConverterOptions Options = new() { JsonOptions = DataModelJsonContext.Default.Options };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, JsonOptions = DataModelJsonContext.Default.Options };
         AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);

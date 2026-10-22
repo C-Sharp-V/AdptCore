@@ -139,15 +139,18 @@ internal sealed class ExtensionBlockTests
     [Test]
     public async Task TestReceiverPatternWithoutReceiver()
     {
-        string Method = SampleMembers.TextMethod("Bar", """<paramref name="|R|"/> is null.""");
-        AssemblyContract Contract = SampleMembers.FooContract();
+        const string ReceiverPattern = "|R| is wrong.";
+        const string ControlPattern = "The text is wrong.";
 
-        using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, Method);
+        PatternList Patterns = SamplePatterns.Create(new PatternFile { Patterns = [SamplePatterns.Entry(ReceiverPattern, "false"), SamplePatterns.Entry(ControlPattern, "true")] });
+        ConverterOptions Options = new() { Patterns = Patterns };
+
+        using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.TextMethod("Bar", ReceiverPattern, ControlPattern));
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
-        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Contract.Namespaces));
+        Assert.That(Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Preconditions.Select(p => p.Condition), Is.EqualTo(["true"]));
     }
 
     [Test]
@@ -292,6 +295,41 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
+    public async Task TestMarkerWithoutParamHasNoReceiver()
+    {
+        string[] WithParam = await ConvertReceiverTextPatternAsync(MarkerMember(MarkerFullName, Param(ReceiverName)), RepeatImplementation, RepeatSkeletonName).ConfigureAwait(false);
+        string[] WithoutParam = await ConvertReceiverTextPatternAsync(MarkerMember(MarkerFullName, "<summary>Block.</summary>"), RepeatImplementation, RepeatSkeletonName).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(WithParam, Is.EqualTo(["false"]));
+        Assert.That(WithoutParam, Is.Empty);
+    }
+
+    [Test]
+    public async Task TestStaticMemberIgnoresReceiverPattern()
+    {
+        string[] Instance = await ConvertReceiverTextPatternAsync(ReceiverMarker, RepeatImplementation, RepeatSkeletonName).ConfigureAwait(false);
+        string[] Static = await ConvertReceiverTextPatternAsync(ReceiverMarker, ImplementationMember("Repeat(System.Int32)", RepeatSkeletonName), RepeatSkeletonName).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Instance, Is.EqualTo(["false"]));
+        Assert.That(Static, Is.Empty);
+    }
+
+    [Test]
+    public async Task TestOtherGroupingIgnoresReceiverPattern()
+    {
+        const string OtherSkeletonName = $"{TypeFullName}.{OtherGrouping}.Repeat(System.Int32)";
+
+        string[] Same = await ConvertReceiverTextPatternAsync(ReceiverMarker, RepeatImplementation, RepeatSkeletonName).ConfigureAwait(false);
+        string[] Other = await ConvertReceiverTextPatternAsync(ReceiverMarker, ImplementationMember(RepeatSignature, OtherSkeletonName), OtherSkeletonName).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Same, Is.EqualTo(["false"]));
+        Assert.That(Other, Is.Empty);
+    }
+
+    [Test]
     public async Task TestOtherChildrenOfMarkerIgnored()
     {
         string Marker = MarkerMember(MarkerFullName, Param(ReceiverName), """<exception cref="invalid"/>""", "<inheritdoc/>", "<inheritdoc/>");
@@ -343,7 +381,7 @@ internal sealed class ExtensionBlockTests
     [Test]
     public async Task TestAlteredMethodMessage()
     {
-        ConverterOptions Options = new() { DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, RepeatSkeleton);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -705,12 +743,14 @@ internal sealed class ExtensionBlockTests
     [TestCase($"{TypeFullName}.{GenericGrouping}")]
     [TestCase($"{TypeFullName}.<G>$.{Marker}")]
     [TestCase($"{TypeFullName}.{Grouping}.<M>$")]
+    [TestCase($"{TypeFullName}.{Grouping}`.{Marker}")]
     [TestCase($"{TypeFullName}.{Grouping}`0.{Marker}")]
     [TestCase($"{TypeFullName}.{Grouping}`01.{Marker}")]
     [TestCase($"{TypeFullName}.<G>$A_B.{Marker}")]
     [TestCase($"{TypeFullName}.{Grouping}.<M>$M_1")]
     [TestCase($"{TypeFullName}.{Grouping}.{Marker}.Inner")]
     [TestCase($"{TypeFullName}.<X>$AB12.{Marker}")]
+    [TestCase($"{TypeFullName}..{Marker}")]
     [TestCase($"{TypeFullName}.{Grouping}.<X>$M1")]
     [TestCase($"Ns.Other.{Grouping}.{Marker}")]
     [TestCase($"Ns.{Grouping}.{Marker}")]
@@ -861,5 +901,20 @@ internal sealed class ExtensionBlockTests
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList,
                     Is.EqualTo([$"Parameter count mismatch between implementation method '{TypeFullName}.{signature}' and extension member '{RepeatSkeletonName}'."]));
+    }
+
+    // The placeholder is written as text, since a <paramref> element is written back with a space before "/>" and would never match.
+    private static async Task<string[]> ConvertReceiverTextPatternAsync(string marker, string implementation, string skeletonName)
+    {
+        const string Pattern = "|R| is wrong.";
+
+        PatternList Patterns = SamplePatterns.Create(new PatternFile { Patterns = [SamplePatterns.Entry(Pattern, "false")] });
+        ConverterOptions Options = new() { Patterns = Patterns };
+        string Skeleton = SkeletonMember(skeletonName, Param(CountName), ExceptionTag(ArgumentCref, Pattern));
+
+        using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), EType, implementation, marker, Skeleton);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
+
+        return [.. Conversion.ReadOutput().Namespaces.SelectMany(p => p.Types).SelectMany(p => p.Methods).SelectMany(p => p.Preconditions).Select(p => p.Condition)];
     }
 }

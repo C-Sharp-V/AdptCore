@@ -52,7 +52,7 @@ internal sealed class EndToEndTests
 
         using TestConversion Conversion = TestConversion.FromStreams(new ChunkedStream(Documentation.ToArray(), chunkSize: 100),
                                                                      TestDataLoader.Load(TestDataLoader.RealisticContract),
-                                                                     new ConverterOptions { Version = Version });
+                                                                     new ConverterOptions { Patterns = SamplePatterns.Known, Version = Version });
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
         AssemblyContract Output = Conversion.ReadOutput();
 
@@ -100,7 +100,7 @@ internal sealed class EndToEndTests
 
         using TestConversion Second = TestConversion.FromStreams(TestDataLoader.Load(TestDataLoader.RealisticDocumentation),
                                                                  ContractBuilder.ToStream(FirstOutput),
-                                                                 new ConverterOptions { Version = Version, DisplayAlteredMethods = true });
+                                                                 new ConverterOptions { Patterns = SamplePatterns.Known, Version = Version, DisplayAlteredMethods = true });
         bool IsSuccess = await Second.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
@@ -154,5 +154,5 @@ internal sealed class EndToEndTests
     private static TestConversion CreateRealistic()
         => TestConversion.FromStreams(TestDataLoader.Load(TestDataLoader.RealisticDocumentation),
                                       TestDataLoader.Load(TestDataLoader.RealisticContract),
-                                      new ConverterOptions { Version = Version, DisplayAlteredMethods = true });
+                                      new ConverterOptions { Patterns = SamplePatterns.Known, Version = Version, DisplayAlteredMethods = true });
 }

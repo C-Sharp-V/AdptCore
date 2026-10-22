@@ -58,6 +58,18 @@ internal sealed class PatternConversionTests
         },
     ];
 
+    private static readonly string[] KeywordList =
+    [
+        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked",
+        "class", "const", "continue", "decimal", "default", "delegate", "do", "double", "else", "enum",
+        "event", "explicit", "extern", "false", "finally", "fixed", "float", "for", "foreach", "goto",
+        "if", "implicit", "in", "int", "interface", "internal", "is", "lock", "long", "namespace",
+        "new", "null", "object", "operator", "out", "override", "params", "private", "protected", "public",
+        "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof", "stackalloc", "static", "string",
+        "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked",
+        "unsafe", "ushort", "using", "virtual", "void", "volatile", "while",
+    ];
+
     [TestCaseSource(nameof(KnownPatternCaseList))]
     public async Task TestKnownPattern(string description, string condition)
     {
@@ -156,8 +168,6 @@ internal sealed class PatternConversionTests
     [TestCase("""<paramref name="text">text</paramref> is null.""")]
     [TestCase("""<paramref name="text" /> is <see langword="void" />.""")]
     [TestCase("""<paramref name="text" /> is Null.""")]
-    [TestCase("""<paramref name="|P1|" /> is null.""")]
-    [TestCase("""<paramref name="text" /> or <paramref name="|P2|" /> is negative.""")]
     public async Task TestUnmatchedPattern(string description)
     {
         string Method = SampleMembers.TextMethod("Bar", description);
@@ -171,13 +181,46 @@ internal sealed class PatternConversionTests
         Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
     }
 
-    [TestCase("class", "@class is not null")]
-    [TestCase("int", "@int is not null")]
-    [TestCase("this", "@this is not null")]
-    [TestCase("var", "var is not null")]
-    [TestCase("value", "value is not null")]
-    [TestCase("nameof", "nameof is not null")]
-    public async Task TestKeywordParameter(string name, string condition)
+    // Placeholders are written as text, since a <paramref> element is written back with a space before "/>" and would never match.
+    [Test]
+    public async Task TestUnassignedPlaceholderNotConsidered()
+    {
+        const string NoParameterPattern = "|P1| is wrong.";
+        const string OneParameterPattern = """<paramref name="|P1|"/> or |P2| is wrong.""";
+        const string OneParameterDescription = """<paramref name="text" /> or |P2| is wrong.""";
+        const string ControlPattern = "The text is wrong.";
+
+        PatternList Patterns = SamplePatterns.Create(new PatternFile
+        {
+            Patterns =
+            [
+                SamplePatterns.Entry(NoParameterPattern, "false"),
+                SamplePatterns.Entry(OneParameterPattern, "false"),
+                SamplePatterns.Entry(ControlPattern, "true"),
+            ],
+        });
+        ConverterOptions Options = new() { Patterns = Patterns };
+        string Method = SampleMembers.TextMethod("Bar", NoParameterPattern, OneParameterDescription, ControlPattern);
+
+        using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, Method);
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Preconditions.Select(p => p.Condition), Is.EqualTo(["true"]));
+    }
+
+    [TestCaseSource(nameof(KeywordList))]
+    public Task TestKeywordParameter(string name)
+        => AssertParameterConditionAsync(name, $"@{name} is not null");
+
+    [TestCase("var")]
+    [TestCase("value")]
+    [TestCase("nameof")]
+    public Task TestContextualKeywordParameter(string name)
+        => AssertParameterConditionAsync(name, $"{name} is not null");
+
+    private static async Task AssertParameterConditionAsync(string name, string condition)
     {
         string Description = $"""<paramref name="{name}" /> is null.""";
         string Method = MethodMember(SampleMembers.MethodFullName, Param(name), ExceptionTag(ArgumentNullCref, Description));
@@ -252,6 +295,22 @@ internal sealed class PatternConversionTests
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Pattern '{Pattern}' found 1 time(s)."]));
+    }
+
+    [Test]
+    public async Task TestNoKnownPatternByDefault()
+    {
+        AssemblyContract Expected = SampleMembers.FooContract();
+
+        using TestConversion Conversion = TestConversion.Create(ConverterOptions.Empty, SampleMembers.FooContract(), SampleMembers.FooType, SampleMembers.BarMethod);
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
+        Conversion.Recorder.Clear();
+        await Conversion.Converter.PrintStatsAsync().ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
+        Assert.That(Conversion.Recorder.InformationList, Does.Contain("Number of patterns not converted: 1."));
     }
 
     [TestCase("")]
