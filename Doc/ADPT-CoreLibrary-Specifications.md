@@ -29,7 +29,7 @@ All classes are grouped in the `CSharpV.Adpt.Core` namespace.
 
 ### Versioning
 
-This is the specification of version 3.0 of the core library. It references:
+This is the specification of version 4.0 of the core library. It references:
 + Version 2.0 of the [data model][data-model-spec].
 + Version 2.0 of the [data model extensions][data-model-extensions-spec].
 
@@ -60,6 +60,13 @@ Version 3.0 makes the conversion async, reads the documentation stream only once
 + `DocumentationInputStream` no longer has to be seekable, and `ConvertAsync` no longer resets its position to 0: the stream is read from its current position, and a client that retries after a failed call to `ConvertAsync` must rewind it first.
 
 A documentation file or a code contract that is accepted by version 2.3 is still accepted, and a documentation stream at position 0 is converted with the same result, including the same hash.
+
+Version 4.0 makes patterns independent of the position of the parameters in the method (see the [Converting Exceptions To Preconditions](#converting-exceptions-to-preconditions) section). It requires no new version of the data model or of the data model extensions. It breaks compatibility:
++ In a pattern, `|Pn|` no longer designates the nth parameter of the method, but the nth distinct parameter referenced in the exception description, in order of first appearance. The positional form is dropped.
++ The known patterns are written in canonical form, and renumbered accordingly. The two rows for `is null` on the first and the second parameter are now a single row.
++ `EncounteredPatternTable` holds patterns in canonical form: the same sentence written for different parameters is one pattern. The messages sent by `PrintPatternsAsync` change accordingly.
+
+A documentation file or a code contract that is accepted by version 3.0 is still accepted. An exception description that version 3.0 converts is converted to the same condition. A description that refers to parameters at other positions than the ones a known pattern of version 3.0 expected, such as a null check on the third parameter, is now converted as well.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -774,9 +781,11 @@ The conversion takes place with the following data taken from parsing the docume
   * The exception type that is either `System.ArgumentException`, `System.ArgumentNullException` or `System.ArgumentOutOfRangeException`.
   * The exception description is a non-empty string.
 
-For each parameter, we try to find a corresponding `<paramref name="parameter"/>` (with `"parameter"` replaced with the parameter identifier, keeping quotes). If found, we replace the occurrence in the description with `<paramref name="|Pn|"/>` where `n` is the nth parameter, starting at one. For example, the replacement for a reference to the first parameter will be with the string `<paramref name="|P1|"/>`.
+The description is scanned from start to end for occurrences of `<paramref name="parameter"/>`, where `"parameter"` is the identifier of a parameter, keeping quotes. Each occurrence is replaced with `<paramref name="|Pn|"/>`, where `n` numbers the parameter in order of first appearance in the description, starting at one: the first parameter referenced is `|P1|`, the second distinct parameter referenced is `|P2|`, and so on. The position of the parameter in the method does not matter. A parameter referenced several times is replaced with the same number each time, and two distinct parameters never have the same number. The parameter assigned to each number is kept for the substitution in the condition (see below). For example, in a method `Copy(byte[] buffer, int offset, int count)`, the description `<paramref name="offset"/> or <paramref name="count"/> is negative.` becomes `<paramref name="|P1|"/> or <paramref name="|P2|"/> is negative.`, with `offset` assigned to 1, `count` assigned to 2, and no number for `buffer`.
 
-If there is a receiver, after the parameters we try to find a corresponding `<paramref name="receiver"/>` in the same way, with `"receiver"` replaced with the receiver identifier, and if found we replace the occurrence with `<paramref name="|R|"/>`. The receiver is not numbered: in `Repeat(int count)`, a member of `extension(string s)`, `count` is `|P1|` and `s` is `|R|`.
+If there is a receiver, each occurrence of `<paramref name="receiver"/>`, with `"receiver"` replaced with the receiver identifier, is replaced with `<paramref name="|R|"/>`. The receiver is not numbered: in `Repeat(int count)`, a member of `extension(string s)`, the description `<paramref name="s"/> or <paramref name="count"/> is invalid.` becomes `<paramref name="|R|"/> or <paramref name="|P1|"/> is invalid.`. An identifier that is both that of a parameter and that of the receiver is treated as a parameter.
+
+An occurrence of `<paramref>` whose name is neither a parameter nor the receiver is left unchanged.
 
 Any whitespace between `"` and `/>` in the source string is discarded before trying to find the corresponding parameter or receiver. Other formatting that would be a valid `paramref` element in the documentation, such as a line break, is not supported.
 
@@ -795,28 +804,29 @@ Once `paramref` and `see langword` have been replaced, formatting is normalized:
 
 The result is a (normalized) sentence, now called a pattern, that is compared to a list of known patterns, each pattern being associated to a condition.
 
-A known pattern that contains `|R|` is only considered if there is a receiver. Without a receiver, a description cannot produce such a pattern unless it contains `<paramref name="|R|"/>` literally, and this rule keeps the result of a conversion without receiver the same as in version 1.2.
+A pattern is in canonical form when the numbers of its `|Pn|` placeholders, taken in order of first appearance, are 1, 2, 3 and so on, without gaps. A pattern obtained from a description is in canonical form, unless the description contains a placeholder such as `<paramref name="|P2|"/>` literally. The known patterns are written in canonical form: a known pattern that is not could never match.
+
+A known pattern that contains `|R|` is only considered if there is a receiver. Without a receiver, a description cannot produce such a pattern unless it contains `<paramref name="|R|"/>` literally, and this rule keeps the result of a conversion without receiver the same as in version 1.2. Likewise, a known pattern that contains `|Pn|` is only considered if a parameter was assigned to number `n`.
 
 If a match is found, the `ConvertedPatternCount` field is incremented.
 
-In any case, whether a match is found or not, `EncounteredPatternTable` is updated. If the pattern already exists in `EncounteredPatternTable` we increment its count; otherwise, we add the pattern to that table, with the initial count value set to one.
+In any case, whether a match is found or not, `EncounteredPatternTable` is updated. If the pattern already exists in `EncounteredPatternTable` we increment its count; otherwise, we add the pattern to that table, with the initial count value set to one. Since a pattern does not depend on the position of the parameters, the same sentence written for different parameters, such as `<paramref name="text"/> is null.` and `<paramref name="buffer"/> is null.`, is one pattern, counted twice.
 
 The table below provides the list of known patterns and their associated condition.
 
 | Pattern | Condition |
 | ------- | --------- |
 | `<paramref name="\|P1\|"/> is null.` | `\|P1\| is not null` |
-| `<paramref name="\|P2\|"/> is null.` | `\|P2\| is not null` |
 | `<paramref name="\|R\|"/> is null.` | `\|R\| is not null` |
-| `<paramref name="\|P2\|"/> was outside the bounds of <paramref name="\|P1\|"/>, or <paramref name="\|P3\|"/> was negative, or the range specified by the combination of <paramref name="\|P2\|"/> and <paramref name="\|P3\|"/> exceed the length of <paramref name="\|P1\|"/>.` | `\|P2\| >= 0 && \|P3\| >= 0 && \|P2\| + \|P3\| <= \|P1\|.Length` |
-| `<paramref name="\|P2\|"/> is outside the bounds of <paramref name="\|P1\|"/>. -or- <paramref name="\|P3\|"/> is negative. -or- The range specified by the combination of <paramref name="\|P2\|"/> and <paramref name="\|P3\|"/> exceeds the length of <paramref name="\|P1\|"/>.` | `\|P2\| >= 0 && \|P3\| >= 0 && \|P2\| + \|P3\| <= \|P1\|.Length` |
-| `The sum of <paramref name="\|P2\|"/> and <paramref name="\|P3\|"/> is larger than the <paramref name="\|P1\|"/> length.` | `\|P2\| + \|P3\| <= \|P1\|.Length` |
-| `<paramref name="\|P2\|"/> or <paramref name="\|P3\|"/> is negative.` | `\|P2\| >= 0 && \|P3\| >= 0` |
+| `<paramref name="\|P1\|"/> was outside the bounds of <paramref name="\|P2\|"/>, or <paramref name="\|P3\|"/> was negative, or the range specified by the combination of <paramref name="\|P1\|"/> and <paramref name="\|P3\|"/> exceed the length of <paramref name="\|P2\|"/>.` | `\|P1\| >= 0 && \|P3\| >= 0 && \|P1\| + \|P3\| <= \|P2\|.Length` |
+| `<paramref name="\|P1\|"/> is outside the bounds of <paramref name="\|P2\|"/>. -or- <paramref name="\|P3\|"/> is negative. -or- The range specified by the combination of <paramref name="\|P1\|"/> and <paramref name="\|P3\|"/> exceeds the length of <paramref name="\|P2\|"/>.` | `\|P1\| >= 0 && \|P3\| >= 0 && \|P1\| + \|P3\| <= \|P2\|.Length` |
+| `The sum of <paramref name="\|P1\|"/> and <paramref name="\|P2\|"/> is larger than the <paramref name="\|P3\|"/> length.` | `\|P1\| + \|P2\| <= \|P3\|.Length` |
+| `<paramref name="\|P1\|"/> or <paramref name="\|P2\|"/> is negative.` | `\|P1\| >= 0 && \|P2\| >= 0` |
 | `<paramref name="\|P1\|"/> is negative or zero.` | `\|P1\| > 0` |
-| `<paramref name="\|P2\|"/> is negative, or is greater than the length of <paramref name="\|P1\|"/>.` | `\|P2\| >= 0 && \|P2\| <= \|P1\|.Length` |
+| `<paramref name="\|P1\|"/> is negative, or is greater than the length of <paramref name="\|P2\|"/>.` | `\|P1\| >= 0 && \|P1\| <= \|P2\|.Length` |
 
 If the pattern matches one of them, we take the corresponding condition and generate a new `Precondition` object:
-+ The `Condition` member is the condition found when looking for the pattern. Any occurrence of `|Pn|` with `n` the n-th parameter is replaced with the parameter name, and any occurrence of `|R|` with the receiver name. For example, if the name of the second parameter is `buffer` and the pattern `<paramref name="|P2|"/> is null.` is found, the condition should read `buffer is not null`. When the parameter or receiver name is a keyword, as listed by the `keyword` production in the [*Keywords* section of the C# language definition][csharp-definition-keywords], the substitution adds a `@` prefix: if the parameter name is `class` then the resulting condition is `@class is not null`. Contextual keywords are not prefixed.
++ The `Condition` member is the condition found when looking for the pattern. Any occurrence of `|Pn|` is replaced with the name of the parameter assigned to number `n`, and any occurrence of `|R|` with the receiver name. For example, if the description is `<paramref name="buffer"/> is null.`, the pattern `<paramref name="|P1|"/> is null.` is found and the condition reads `buffer is not null`, whatever the position of `buffer` among the parameters of the method. When the parameter or receiver name is a keyword, as listed by the `keyword` production in the [*Keywords* section of the C# language definition][csharp-definition-keywords], the substitution adds a `@` prefix: if the parameter name is `class` then the resulting condition is `@class is not null`. Contextual keywords are not prefixed.
 + The `Exception` member is the exception type.
 + The `Description` member is the exception description, before any replacement.
 + The `Source` member is `ConditionSource.Inferred`.

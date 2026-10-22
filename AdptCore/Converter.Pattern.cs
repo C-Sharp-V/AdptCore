@@ -16,20 +16,22 @@ public sealed partial class Converter
 {
     private bool TryConvertException(ImmutableArray<string> parameters, string receiver, DocumentedException exception, out Precondition precondition)
     {
-        string Pattern = ToPattern(exception.Description, parameters, receiver);
+        string Pattern = ToPattern(exception.Description, parameters, receiver, out List<string> ReferencedParameterList);
 
         precondition = Precondition.Empty;
         RecordPattern(Pattern);
 
         // Without a receiver, only a description that contains the placeholder literally gives such a pattern.
+        // A known pattern is in canonical form: if it contains a placeholder with no parameter assigned, it contains the first one.
         if (!KnownPatternTable.TryGetValue(Pattern, out string? Condition) ||
-            (receiver.Length == 0 && Pattern.Contains(ReceiverPlaceholder, StringComparison.Ordinal)))
+            (receiver.Length == 0 && Pattern.Contains(ReceiverPlaceholder, StringComparison.Ordinal)) ||
+            Pattern.Contains(Placeholder(ReferencedParameterList.Count), StringComparison.Ordinal))
         {
             return false;
         }
 
         ConvertedPatternCount++;
-        precondition = new Precondition(ToCondition(Condition, parameters, receiver), exception.Type, exception.Description, ConditionSource.Inferred);
+        precondition = new Precondition(ToCondition(Condition, ReferencedParameterList, receiver), exception.Type, exception.Description, ConditionSource.Inferred);
         return true;
     }
 
@@ -39,38 +41,59 @@ public sealed partial class Converter
         EncounteredPatternTable[pattern] = Count + 1;
     }
 
-    private static string ToPattern(string description, ImmutableArray<string> parameters, string receiver)
+    private static string ToPattern(string description, ImmutableArray<string> parameters, string receiver, out List<string> referencedParameterList)
     {
-        string Text = description;
+        List<string> ReferencedParameterList = [];
 
-        for (int i = 0; i < parameters.Length; i++)
-            Text = ReplaceEmptyElement(Text, $"{ParamrefStart}{parameters[i]}\"", $"{ParamrefStart}{Placeholder(i)}\"/>");
+        string Text = ReplaceEmptyElements(description, ParamrefStart, p => ToParamrefPlaceholder(p, parameters, receiver, ReferencedParameterList));
+        Text = ReplaceEmptyElements(Text, LangwordStart, static p => LangwordSet.Contains(p) ? p : null);
 
-        if (receiver.Length > 0)
-            Text = ReplaceEmptyElement(Text, $"{ParamrefStart}{receiver}\"", $"{ParamrefStart}{ReceiverPlaceholder}\"/>");
-
-        foreach (string Keyword in LangwordList)
-            Text = ReplaceEmptyElement(Text, $"<see langword=\"{Keyword}\"", Keyword);
-
+        referencedParameterList = ReferencedParameterList;
         return Normalize(Text);
     }
 
-    // Replaces each occurrence of an element start followed by optional whitespace and "/>".
-    private static string ReplaceEmptyElement(string text, string elementStart, string replacement)
+    // Parameters are numbered in order of first appearance, so that a pattern does not depend on their position in the method.
+    private static string? ToParamrefPlaceholder(string name, ImmutableArray<string> parameters, string receiver, List<string> referencedParameterList)
     {
-        Debug.Assert(elementStart != $"{ParamrefStart}\"", "The parameter or receiver name is never empty.");
+        if (parameters.Contains(name))
+        {
+            int Index = referencedParameterList.IndexOf(name);
 
+            if (Index < 0)
+            {
+                Index = referencedParameterList.Count;
+                referencedParameterList.Add(name);
+            }
+
+            return $"{ParamrefStart}{Placeholder(Index)}\"{EmptyElementEnd}";
+        }
+
+        return receiver.Length > 0 && name == receiver
+            ? $"{ParamrefStart}{ReceiverPlaceholder}\"{EmptyElementEnd}"
+            : null;
+    }
+
+    // Replaces each element made of an element start, a name, a quote, optional whitespace and "/>", when the name has a replacement.
+    private static string ReplaceEmptyElements(string text, string elementStart, Func<string, string?> getReplacement)
+    {
         StringBuilder Builder = new();
         int Position = 0;
         int Index = text.IndexOf(elementStart, StringComparison.Ordinal);
 
         while (Index >= 0)
         {
-            int ElementEnd = SkipWhiteSpace(text, Index + elementStart.Length);
-            bool IsMatch = text.AsSpan(ElementEnd).StartsWith(EmptyElementEnd, StringComparison.Ordinal);
+            int NameStart = Index + elementStart.Length;
+            int NameEnd = text.IndexOf('"', NameStart);
 
-            _ = Builder.Append(text, Position, Index - Position).Append(IsMatch ? replacement : elementStart);
-            Position = IsMatch ? ElementEnd + EmptyElementEnd.Length : Index + elementStart.Length;
+            Debug.Assert(NameEnd >= 0, "The description is written from XML nodes, so an attribute value always ends with a quote.");
+
+            int ElementEnd = SkipWhiteSpace(text, NameEnd + 1);
+            string? Replacement = text.AsSpan(ElementEnd).StartsWith(EmptyElementEnd, StringComparison.Ordinal)
+                ? getReplacement(text[NameStart..NameEnd])
+                : null;
+
+            _ = Builder.Append(text, Position, Index - Position).Append(Replacement ?? elementStart);
+            Position = Replacement is not null ? ElementEnd + EmptyElementEnd.Length : NameStart;
             Index = text.IndexOf(elementStart, Position, StringComparison.Ordinal);
         }
 
@@ -89,7 +112,7 @@ public sealed partial class Converter
 
     private static bool HasWhiteSpaceAtIndex(string text, int index)
     {
-        Debug.Assert(index < text.Length, "The text is trimmed when parsed and each replacement ends with a non-whitespace character, so the scan always stops before the end.");
+        Debug.Assert(index < text.Length, "The description is written from XML nodes, so an attribute value is always followed by the rest of its element.");
 
         return char.IsWhiteSpace(text[index]);
     }
@@ -121,12 +144,12 @@ public sealed partial class Converter
         return Builder.ToString();
     }
 
-    private static string ToCondition(string condition, ImmutableArray<string> parameters, string receiver)
+    private static string ToCondition(string condition, List<string> referencedParameterList, string receiver)
     {
         string Result = condition;
 
-        for (int i = 0; i < parameters.Length; i++)
-            Result = Result.Replace(Placeholder(i), ToExpressionName(parameters[i]), StringComparison.Ordinal);
+        for (int i = 0; i < referencedParameterList.Count; i++)
+            Result = Result.Replace(Placeholder(i), ToExpressionName(referencedParameterList[i]), StringComparison.Ordinal);
 
         if (receiver.Length > 0)
             Result = Result.Replace(ReceiverPlaceholder, ToExpressionName(receiver), StringComparison.Ordinal);
@@ -144,22 +167,23 @@ public sealed partial class Converter
     }
 
     private const string EmptyElementEnd = "/>";
+    private const string LangwordStart = "<see langword=\"";
     private const string ParamrefStart = "<paramref name=\"";
     private const string ReceiverPlaceholder = "|R|";
 
-    private static readonly string[] LangwordList = ["true", "false", "null"];
+    private static readonly FrozenSet<string> LangwordSet = new[] { "true", "false", "null" }.ToFrozenSet(StringComparer.Ordinal);
 
+    // Patterns are in canonical form: placeholders are numbered in order of first appearance.
     private static readonly FrozenDictionary<string, string> KnownPatternTable = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["""<paramref name="|P1|"/> is null."""] = "|P1| is not null",
-        ["""<paramref name="|P2|"/> is null."""] = "|P2| is not null",
         ["""<paramref name="|R|"/> is null."""] = "|R| is not null",
-        ["""<paramref name="|P2|"/> was outside the bounds of <paramref name="|P1|"/>, or <paramref name="|P3|"/> was negative, or the range specified by the combination of <paramref name="|P2|"/> and <paramref name="|P3|"/> exceed the length of <paramref name="|P1|"/>."""] = "|P2| >= 0 && |P3| >= 0 && |P2| + |P3| <= |P1|.Length",
-        ["""<paramref name="|P2|"/> is outside the bounds of <paramref name="|P1|"/>. -or- <paramref name="|P3|"/> is negative. -or- The range specified by the combination of <paramref name="|P2|"/> and <paramref name="|P3|"/> exceeds the length of <paramref name="|P1|"/>."""] = "|P2| >= 0 && |P3| >= 0 && |P2| + |P3| <= |P1|.Length",
-        ["""The sum of <paramref name="|P2|"/> and <paramref name="|P3|"/> is larger than the <paramref name="|P1|"/> length."""] = "|P2| + |P3| <= |P1|.Length",
-        ["""<paramref name="|P2|"/> or <paramref name="|P3|"/> is negative."""] = "|P2| >= 0 && |P3| >= 0",
+        ["""<paramref name="|P1|"/> was outside the bounds of <paramref name="|P2|"/>, or <paramref name="|P3|"/> was negative, or the range specified by the combination of <paramref name="|P1|"/> and <paramref name="|P3|"/> exceed the length of <paramref name="|P2|"/>."""] = "|P1| >= 0 && |P3| >= 0 && |P1| + |P3| <= |P2|.Length",
+        ["""<paramref name="|P1|"/> is outside the bounds of <paramref name="|P2|"/>. -or- <paramref name="|P3|"/> is negative. -or- The range specified by the combination of <paramref name="|P1|"/> and <paramref name="|P3|"/> exceeds the length of <paramref name="|P2|"/>."""] = "|P1| >= 0 && |P3| >= 0 && |P1| + |P3| <= |P2|.Length",
+        ["""The sum of <paramref name="|P1|"/> and <paramref name="|P2|"/> is larger than the <paramref name="|P3|"/> length."""] = "|P1| + |P2| <= |P3|.Length",
+        ["""<paramref name="|P1|"/> or <paramref name="|P2|"/> is negative."""] = "|P1| >= 0 && |P2| >= 0",
         ["""<paramref name="|P1|"/> is negative or zero."""] = "|P1| > 0",
-        ["""<paramref name="|P2|"/> is negative, or is greater than the length of <paramref name="|P1|"/>."""] = "|P2| >= 0 && |P2| <= |P1|.Length",
+        ["""<paramref name="|P1|"/> is negative, or is greater than the length of <paramref name="|P2|"/>."""] = "|P1| >= 0 && |P1| <= |P2|.Length",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     // The keyword production of the C# language definition. Contextual keywords are not included.

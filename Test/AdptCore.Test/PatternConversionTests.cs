@@ -14,22 +14,51 @@ internal sealed class PatternConversionTests
 {
     private const string CopySignature = "Copy(System.String,System.Int32,System.Int32)";
 
-    [TestCase("""<paramref name="buffer" /> is null.""",
-              "buffer is not null")]
-    [TestCase("""<paramref name="offset" /> is null.""",
-              "offset is not null")]
-    [TestCase("""<paramref name="offset" /> was outside the bounds of <paramref name="buffer" />, or <paramref name="count" /> was negative, or the range specified by the combination of <paramref name="offset" /> and <paramref name="count" /> exceed the length of <paramref name="buffer" />.""",
-              "offset >= 0 && count >= 0 && offset + count <= buffer.Length")]
-    [TestCase("""<paramref name="offset" /> is outside the bounds of <paramref name="buffer" />. -or- <paramref name="count" /> is negative. -or- The range specified by the combination of <paramref name="offset" /> and <paramref name="count" /> exceeds the length of <paramref name="buffer" />.""",
-              "offset >= 0 && count >= 0 && offset + count <= buffer.Length")]
-    [TestCase("""The sum of <paramref name="offset" /> and <paramref name="count" /> is larger than the <paramref name="buffer" /> length.""",
-              "offset + count <= buffer.Length")]
-    [TestCase("""<paramref name="offset" /> or <paramref name="count" /> is negative.""",
-              "offset >= 0 && count >= 0")]
-    [TestCase("""<paramref name="buffer" /> is negative or zero.""",
-              "buffer > 0")]
-    [TestCase("""<paramref name="offset" /> is negative, or is greater than the length of <paramref name="buffer" />.""",
-              "offset >= 0 && offset <= buffer.Length")]
+    private static readonly object[] KnownPatternCaseList =
+    [
+        new object[]
+        {
+            """<paramref name="buffer" /> is null.""",
+            "buffer is not null",
+        },
+        new object[]
+        {
+            """<paramref name="offset" /> is null.""",
+            "offset is not null",
+        },
+        new object[]
+        {
+            """<paramref name="offset" /> was outside the bounds of <paramref name="buffer" />, or <paramref name="count" /> was negative, or the range specified by the combination of <paramref name="offset" /> and <paramref name="count" /> exceed the length of <paramref name="buffer" />.""",
+            "offset >= 0 && count >= 0 && offset + count <= buffer.Length",
+        },
+        new object[]
+        {
+            """<paramref name="offset" /> is outside the bounds of <paramref name="buffer" />. -or- <paramref name="count" /> is negative. -or- The range specified by the combination of <paramref name="offset" /> and <paramref name="count" /> exceeds the length of <paramref name="buffer" />.""",
+            "offset >= 0 && count >= 0 && offset + count <= buffer.Length",
+        },
+        new object[]
+        {
+            """The sum of <paramref name="offset" /> and <paramref name="count" /> is larger than the <paramref name="buffer" /> length.""",
+            "offset + count <= buffer.Length",
+        },
+        new object[]
+        {
+            """<paramref name="offset" /> or <paramref name="count" /> is negative.""",
+            "offset >= 0 && count >= 0",
+        },
+        new object[]
+        {
+            """<paramref name="buffer" /> is negative or zero.""",
+            "buffer > 0",
+        },
+        new object[]
+        {
+            """<paramref name="offset" /> is negative, or is greater than the length of <paramref name="buffer" />.""",
+            "offset >= 0 && offset <= buffer.Length",
+        },
+    ];
+
+    [TestCaseSource(nameof(KnownPatternCaseList))]
     public async Task TestKnownPattern(string description, string condition)
     {
         Precondition Expected = ContractBuilder.Precondition(condition, nameof(ArgumentOutOfRangeException), description);
@@ -37,14 +66,64 @@ internal sealed class PatternConversionTests
         Assert.That(await ConvertCopyAsync(["buffer", "offset", "count"], ExceptionTag(ArgumentOutOfRangeCref, description)).ConfigureAwait(false), Is.EqualTo([Expected]));
     }
 
-    [Test]
-    public async Task TestParameterNumberedByPosition()
+    [TestCaseSource(nameof(KnownPatternCaseList))]
+    public async Task TestKnownPatternOtherParameterOrder(string description, string condition)
     {
-        const string Description = """<paramref name="buffer" /> is null.""";
+        Precondition Expected = ContractBuilder.Precondition(condition, nameof(ArgumentOutOfRangeException), description);
 
-        Precondition Expected = ContractBuilder.Precondition("buffer is not null", nameof(ArgumentNullException), Description);
+        Assert.That(await ConvertCopyAsync(["count", "offset", "buffer"], ExceptionTag(ArgumentOutOfRangeCref, description)).ConfigureAwait(false), Is.EqualTo([Expected]));
+    }
 
-        Assert.That(await ConvertCopyAsync(["count", "buffer", "offset"], ExceptionTag(ArgumentNullCref, Description)).ConfigureAwait(false), Is.EqualTo([Expected]));
+    [TestCase("buffer")]
+    [TestCase("offset")]
+    [TestCase("count")]
+    public async Task TestNullCheckOnAnyParameter(string name)
+    {
+        string Description = $"""<paramref name="{name}" /> is null.""";
+
+        Precondition Expected = ContractBuilder.Precondition($"{name} is not null", nameof(ArgumentNullException), Description);
+
+        Assert.That(await ConvertCopyAsync(["buffer", "offset", "count"], ExceptionTag(ArgumentNullCref, Description)).ConfigureAwait(false), Is.EqualTo([Expected]));
+    }
+
+    [Test]
+    public async Task TestSameSentenceOnDifferentParametersIsOnePattern()
+    {
+        const string BufferDescription = """<paramref name="buffer" /> is null.""";
+        const string CountDescription = """<paramref name="count" /> is null.""";
+        const string Pattern = """<paramref name="|P1|"/> is null.""";
+
+        string Method = MethodMember($"{SampleMembers.TypeFullName}.{CopySignature}",
+                                     Param("buffer"),
+                                     Param("offset"),
+                                     Param("count"),
+                                     ExceptionTag(ArgumentNullCref, BufferDescription),
+                                     ExceptionTag(ArgumentNullCref, CountDescription));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
+        Conversion.Recorder.Clear();
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 10).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Pattern '{Pattern}' found 2 time(s)."]));
+    }
+
+    [TestCase("""<paramref name="other" /> or <paramref name="text" /> is negative.""",
+              """<paramref name="other" /> or <paramref name="|P1|"/> is negative.""")]
+    [TestCase("""<paramref name="" /> or <paramref name="text" /> is negative.""",
+              """<paramref name="" /> or <paramref name="|P1|"/> is negative.""")]
+    public async Task TestUnknownNameNotNumberedInPattern(string description, string pattern)
+    {
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.TextMethod("Bar", description));
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
+        Conversion.Recorder.Clear();
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 10).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Pattern '{pattern}' found 1 time(s)."]));
     }
 
     [Test]
@@ -77,6 +156,8 @@ internal sealed class PatternConversionTests
     [TestCase("""<paramref name="text">text</paramref> is null.""")]
     [TestCase("""<paramref name="text" /> is <see langword="void" />.""")]
     [TestCase("""<paramref name="text" /> is Null.""")]
+    [TestCase("""<paramref name="|P1|" /> is null.""")]
+    [TestCase("""<paramref name="text" /> or <paramref name="|P2|" /> is negative.""")]
     public async Task TestUnmatchedPattern(string description)
     {
         string Method = SampleMembers.TextMethod("Bar", description);
@@ -123,6 +204,22 @@ internal sealed class PatternConversionTests
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
         Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Pattern '{Pattern}' found 1 time(s)."]));
+    }
+
+    [TestCase("""<paramref name="text" /> is <see langword="void" />.""",
+              """<paramref name="|P1|"/> is <see langword="void" />.""")]
+    [TestCase("""<paramref name="text" /> is <see langword="" />.""",
+              """<paramref name="|P1|"/> is <see langword="" />.""")]
+    public async Task TestUnsupportedLangwordNotReplacedInPattern(string description, string pattern)
+    {
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.TextMethod("Bar", description));
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
+        Conversion.Recorder.Clear();
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 10).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Pattern '{pattern}' found 1 time(s)."]));
     }
 
     [Test]

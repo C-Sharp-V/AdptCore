@@ -85,6 +85,42 @@ internal sealed class ExtensionBlockTests
     }
 
     [Test]
+    public async Task TestReceiverNotNumbered()
+    {
+        const string Description = """<paramref name="s" /> or <paramref name="count" /> is invalid.""";
+        const string Pattern = """<paramref name="|R|"/> or <paramref name="|P1|"/> is invalid.""";
+
+        string Skeleton = SkeletonMember(RepeatSkeletonName, Param(CountName), ExceptionTag(ArgumentOutOfRangeCref, Description));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
+        Conversion.Recorder.Clear();
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 10).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Pattern '{Pattern}' found 1 time(s)."]));
+    }
+
+    [Test]
+    public async Task TestParameterNamedLikeReceiver()
+    {
+        const string Pattern = """<paramref name="|P1|"/> is negative or zero.""";
+
+        string Marker = MarkerMember(MarkerFullName, Param(CountName));
+        string Skeleton = SkeletonMember(RepeatSkeletonName, Param(CountName), ExceptionTag(ArgumentOutOfRangeCref, CountDescription));
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, Marker, Skeleton);
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
+        Conversion.Recorder.Clear();
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 10).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Pattern '{Pattern}' found 1 time(s)."]));
+    }
+
+    [Test]
     public async Task TestKeywordReceiver()
     {
         const string Description = """<paramref name="class" /> is null.""";

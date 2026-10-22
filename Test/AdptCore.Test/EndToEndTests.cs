@@ -135,11 +135,10 @@ internal sealed class EndToEndTests
     {
         string[] Expected =
         [
-            """Pattern '<paramref name="|P1|"/> is null.' found 9 time(s).""",
-            """Pattern '<paramref name="|P2|"/> is null.' found 3 time(s).""",
+            """Pattern '<paramref name="|P1|"/> is null.' found 12 time(s).""",
             """Pattern '<paramref name="|P1|"/> is negative or zero.' found 2 time(s).""",
-            """Pattern 'The sum of <paramref name="|P2|"/> and <paramref name="|P3|"/> is larger than the <paramref name="|P1|"/> length.' found 1 time(s).""",
-            """Pattern '<paramref name="|P2|"/> or <paramref name="|P3|"/> is negative.' found 1 time(s).""",
+            """Pattern 'The sum of <paramref name="|P1|"/> and <paramref name="|P2|"/> is larger than the <paramref name="|P3|"/> length.' found 1 time(s).""",
+            """Pattern '<paramref name="|P1|"/> or <paramref name="|P2|"/> is negative.' found 1 time(s).""",
             """Pattern '<paramref name="|P1|"/> must be a valid identifier.' found 1 time(s).""",
         ];
 
