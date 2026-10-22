@@ -70,6 +70,8 @@ Version 4.0 makes patterns independent of the position of the parameters in the 
 
 A documentation file or a code contract that is accepted by version 3.0 is still accepted. With a list that contains the known patterns of version 3.0, renumbered in canonical form, an exception description that version 3.0 converts is converted to the same condition. A description that refers to parameters at other positions than the ones a known pattern of version 3.0 expected, such as a null check on the third parameter, is now converted as well.
 
+Version 4.0 also adds the `ConverterOptions.Culture` property, which lets the client choose the culture used to format the numbers in the messages sent by `PrintPatternsAsync` and `PrintStatsAsync` (see the [ConverterOptions Class](#converteroptions-class) section). Its default value is the current culture, as in version 3.0, but read when the options are created rather than when messages are formatted.
+
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
 Future versions of the specification must update the version number as follows:
@@ -112,8 +114,11 @@ This class is public and only contains properties. All properties are set when a
 + `DisplayAlteredMethods`: a boolean value.
 + `JsonOptions`: an optional `System.Text.Json.JsonSerializerOptions` object. **This member can be null**.
 + `Patterns`: a `PatternList` object, described in the [Pattern Lists](#pattern-lists) section. Its default value is `PatternList.Empty`. Setting it to `null` throws `ArgumentNullException`.
++ `Culture`: a `System.Globalization.CultureInfo` object, used to format the numbers in the messages sent by `PrintPatternsAsync` and `PrintStatsAsync`. Its default value is `CultureInfo.CurrentCulture`, read when the `ConverterOptions` object is created, not when messages are formatted. Setting it to `null` throws `ArgumentNullException`.
 
 The meaning of each property is explained in the rest of this document.
+
+The `Culture` property only formats numbers: messages remain in English whatever the culture.
 
 A `PatternList` object is immutable: a client creates it once, and can use it in the options of several converters, including converters that run concurrently.
 
@@ -953,7 +958,7 @@ The `EncounteredPatternTable` field contains for each key an associated count. T
 + Create a new list from the list of keys.
 + Sort this list with the patterns having the highest count first. If two patterns have the same count, they are sorted in descending order using ordinal string comparison. Since keys are distinct, this comparison never finds two patterns equal, and the final order is always the same.
 + The list is then clipped according to the `MaxPatternToDisplay` parameter.
-+ Finally, each remaining key is sent to the client, with `LogLevel.Information`, as a message of the following form `Pattern '<key>' found <count> time(s).` where `<key>` is the key and `<count>` the count used to sort patterns, formatted using the current culture.
++ Finally, each remaining key is sent to the client, with `LogLevel.Information`, as a message of the following form `Pattern '<key>' found <count> time(s).` where `<key>` is the key and `<count>` the count used to sort patterns, formatted with `ConverterOptions.Culture`.
 
 ## Printing Stats
 
@@ -981,7 +986,7 @@ For example the first message is `Number of methods: 12.` (12 is a made-up numbe
 
 The table above also specifies the order in which messages are sent.
 
-The value is formatted using the current culture.
+The value is formatted with `ConverterOptions.Culture`.
 
 ## Features That May Be Considered In The Future
 

@@ -102,6 +102,7 @@ internal static class PatternNormalizer
             int NameStart = Index + elementStart.Length;
             int NameEnd = text.IndexOf('"', NameStart);
 
+            // Stryker disable once Equality : NameEnd is either -1 or after the element start, which is not empty, so it is never zero.
             if (NameEnd < 0)
                 break;
 

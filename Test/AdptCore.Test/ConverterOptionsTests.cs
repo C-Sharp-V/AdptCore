@@ -1,6 +1,7 @@
 namespace CSharpV.Adpt.Core.Test;
 
 using System;
+using System.Globalization;
 using System.Text.Json;
 using NUnit.Framework;
 
@@ -17,6 +18,7 @@ internal sealed class ConverterOptionsTests
         Assert.That(Options.DisplayAlteredMethods, Is.False);
         Assert.That(Options.JsonOptions, Is.Null);
         Assert.That(Options.Patterns, Is.SameAs(PatternList.Empty));
+        Assert.That(Options.Culture, Is.SameAs(CultureInfo.CurrentCulture));
     }
 
     [Test]
@@ -29,6 +31,7 @@ internal sealed class ConverterOptionsTests
         Assert.That(Options.DisplayAlteredMethods, Is.False);
         Assert.That(Options.JsonOptions, Is.Null);
         Assert.That(Options.Patterns, Is.SameAs(PatternList.Empty));
+        Assert.That(Options.Culture.Name, Is.EqualTo(CultureInfo.CurrentCulture.Name));
     }
 
     [Test]
@@ -37,13 +40,35 @@ internal sealed class ConverterOptionsTests
         const string Version = "2.0.0";
 
         JsonSerializerOptions JsonOptions = new();
-        ConverterOptions Options = new() { Version = Version, DisplayAlteredMethods = true, JsonOptions = JsonOptions, Patterns = SamplePatterns.Known };
+        MarkingCulture Culture = new();
+        ConverterOptions Options = new() { Version = Version, DisplayAlteredMethods = true, JsonOptions = JsonOptions, Patterns = SamplePatterns.Known, Culture = Culture };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Options.Version, Is.EqualTo(Version));
         Assert.That(Options.DisplayAlteredMethods, Is.True);
         Assert.That(Options.JsonOptions, Is.SameAs(JsonOptions));
         Assert.That(Options.Patterns, Is.SameAs(SamplePatterns.Known));
+        Assert.That(Options.Culture, Is.SameAs(Culture));
+    }
+
+    [Test]
+    public void TestCultureReadAtCreation()
+    {
+        CultureInfo SavedCulture = CultureInfo.CurrentCulture;
+        MarkingCulture Culture = new();
+        ConverterOptions Options;
+
+        try
+        {
+            CultureInfo.CurrentCulture = Culture;
+            Options = new();
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = SavedCulture;
+        }
+
+        Assert.That(Options.Culture, Is.SameAs(Culture));
     }
 
     [Test]
@@ -61,6 +86,15 @@ internal sealed class ConverterOptionsTests
         PatternList NullPatterns = Sample.CreateNull<PatternList>();
 
         Assert.That(() => new ConverterOptions { Patterns = NullPatterns },
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("value"));
+    }
+
+    [Test]
+    public void TestNullCulture()
+    {
+        CultureInfo NullCulture = Sample.CreateNull<CultureInfo>();
+
+        Assert.That(() => new ConverterOptions { Culture = NullCulture },
                     Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("value"));
     }
 }

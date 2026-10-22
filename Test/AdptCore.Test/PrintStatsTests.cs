@@ -115,6 +115,29 @@ internal sealed class PrintStatsTests
     }
 
     [Test]
+    public async Task TestCulture()
+    {
+        string[] Expected =
+        [
+            "Number of methods: <0>.",
+            "Number of patterns converted: <0>.",
+            "Number of patterns not converted: <0>.",
+            "Number of methods for which at least one pattern was converted: <0>.",
+            "Number of methods for which all patterns were converted: <0>.",
+        ];
+
+        ConverterOptions Options = new() { Culture = new MarkingCulture() };
+
+        using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly());
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
+        Conversion.Recorder.Clear();
+
+        await Conversion.Converter.PrintStatsAsync().ConfigureAwait(false);
+
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
+    }
+
+    [Test]
     public async Task TestCallbackThrows()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly());

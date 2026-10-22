@@ -2,7 +2,6 @@ namespace CSharpV.Adpt.Core;
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -31,7 +30,7 @@ public sealed partial class Converter
         PatternList.Sort(ComparePatterns);
 
         foreach (string Pattern in PatternList.Take(maxPatternToDisplay))
-            await PrintAsync(string.Create(CultureInfo.CurrentCulture, $"Pattern '{Pattern}' found {EncounteredPatternTable[Pattern]} time(s)."), cancellationToken).ConfigureAwait(false);
+            await PrintAsync(string.Create(Options.Culture, $"Pattern '{Pattern}' found {EncounteredPatternTable[Pattern]} time(s)."), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -69,7 +68,7 @@ public sealed partial class Converter
     }
 
     private Task PrintStatAsync(string message, int value, CancellationToken cancellationToken)
-        => PrintAsync(string.Create(CultureInfo.CurrentCulture, $"{message}: {value}."), cancellationToken);
+        => PrintAsync(string.Create(Options.Culture, $"{message}: {value}."), cancellationToken);
 
     private Task PrintAsync(string message, CancellationToken cancellationToken)
         => MessageCallback(LogLevel.Information, message, cancellationToken);

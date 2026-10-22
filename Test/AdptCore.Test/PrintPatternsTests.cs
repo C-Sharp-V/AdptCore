@@ -79,8 +79,26 @@ internal sealed class PrintPatternsTests
                                Throws.TypeOf<CallbackException>().With.Message.EqualTo($"Callback failed on: {UnknownMessage}")).ConfigureAwait(false);
     }
 
+    [Test]
+    public async Task TestCulture()
+    {
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, Culture = new MarkingCulture() };
+
+        using TestConversion Conversion = CreateConversion(Options);
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
+        Conversion.Recorder.Clear();
+
+        await Conversion.Converter.PrintPatternsAsync(maxPatternToDisplay: 1).ConfigureAwait(false);
+
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Pattern '{SampleMembers.UnknownPattern}' found <2> time(s)."]));
+    }
+
     private static TestConversion CreateConversion()
-        => TestConversion.Create(ContractBuilder.Assembly(),
+        => CreateConversion(SamplePatterns.Options);
+
+    private static TestConversion CreateConversion(ConverterOptions options)
+        => TestConversion.Create(options,
+                                 ContractBuilder.Assembly(),
                                  SampleMembers.FooType,
                                  SampleMembers.TextMethod("Bar1", SampleMembers.UnknownDescription),
                                  SampleMembers.TextMethod("Bar2", SampleMembers.UnknownDescription, Wrong),

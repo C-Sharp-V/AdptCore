@@ -2,6 +2,7 @@ namespace CSharpV.Adpt.Core;
 
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 
 /// <summary>
@@ -12,7 +13,7 @@ public sealed class ConverterOptions
 {
     #region Init
     /// <summary>
-    /// Gets the options with an empty version, no display of altered methods, default JSON options and no known pattern.
+    /// Gets the options with an empty version, no display of altered methods, default JSON options, no known pattern, and the culture that is current when this instance is created.
     /// </summary>
     public static ConverterOptions Empty { get; } = new();
     #endregion
@@ -39,5 +40,11 @@ public sealed class ConverterOptions
     /// </summary>
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
     public PatternList Patterns { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = PatternList.Empty;
+
+    /// <summary>
+    /// Gets the culture used to format the numbers in the messages sent by <see cref="Converter.PrintPatternsAsync"/> and <see cref="Converter.PrintStatsAsync"/>. The default is <see cref="CultureInfo.CurrentCulture"/> when the options are created.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public CultureInfo Culture { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = CultureInfo.CurrentCulture;
     #endregion
 }
