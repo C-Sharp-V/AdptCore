@@ -8,15 +8,15 @@
 
         <AssemblyName>CSharpV.Adpt.Core</AssemblyName>
         <RootNamespace>CSharpV.Adpt.Core</RootNamespace>
-        <Version>4.0.0</Version>
+        <Version>4.0.1</Version>
         <Authors>David Le Bansais</Authors>
         <Company>C-Sharp-V</Company>
         <Product />
         <Title>C#V ADPT Core Library</Title>
         <Description>Core Library of the C#V Assembly Documentation Parser Tool.</Description>
         <Copyright>Copyright © 2026 David Le Bansais</Copyright>
-        <AssemblyVersion>4.0.0.10</AssemblyVersion>
-        <FileVersion>4.0.0.10</FileVersion>
+        <AssemblyVersion>4.0.1.11</AssemblyVersion>
+        <FileVersion>4.0.1.11</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/AdptCore</RepositoryUrl>
         <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
 
@@ -84,28 +84,25 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="2.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModel" Version="2.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModelExtensions-Debug" Version="2.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModelExtensions" Version="2.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="2.0.1" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel" Version="2.0.1" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModelExtensions-Debug" Version="2.0.1" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModelExtensions" Version="2.0.1" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
     </ItemGroup>
 
     <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SolutionDir)'!='*Undefined*'">
         <ItemGroup>
-            <PackageRuntimeFile Include="$(TargetDir)$(TargetName).dll" />
-            <PackageRuntimeFile Include="$(TargetDir)$(TargetName).pdb" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-            <PackageRefFile Include="$(TargetRefPath)" />
-            <PackageRefFile Include="$(TargetDir)$(TargetName).xml" />
+            <PackageLibFile Include="$(TargetDir)$(TargetName).dll" />
+            <PackageLibFile Include="$(TargetDir)$(TargetName).xml" />
+            <PackageLibFile Include="$(TargetDir)$(TargetName).pdb" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
         </ItemGroup>
 
-        <Copy SourceFiles="@(PackageRuntimeFile)" DestinationFolder="$(SolutionDir)nuget-debug\runtimes\win-x64\lib\$(TargetFramework)\" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <Copy SourceFiles="@(PackageRefFile)" DestinationFolder="$(SolutionDir)nuget-debug\ref\$(TargetFramework)\" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <Copy SourceFiles="@(PackageLibFile)" DestinationFolder="$(SolutionDir)nuget-debug\lib\$(TargetFramework)\" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
         <Copy SourceFiles="package-icon.png" DestinationFolder="$(SolutionDir)nuget-debug\" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
         <Copy SourceFiles="README-short.md" DestinationFolder="$(SolutionDir)nuget-debug\" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
         <Copy SourceFiles="C-Sharp-V.AdptCore-Debug.targets" DestinationFolder="$(SolutionDir)nuget-debug\buildTransitive\" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
 
-        <Copy SourceFiles="@(PackageRuntimeFile)" DestinationFolder="$(SolutionDir)nuget\runtimes\win-x64\lib\$(TargetFramework)\" Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
-        <Copy SourceFiles="@(PackageRefFile)" DestinationFolder="$(SolutionDir)nuget\ref\$(TargetFramework)\" Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
+        <Copy SourceFiles="@(PackageLibFile)" DestinationFolder="$(SolutionDir)nuget\lib\$(TargetFramework)\" Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
         <Copy SourceFiles="package-icon.png" DestinationFolder="$(SolutionDir)nuget\" Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
         <Copy SourceFiles="README-short.md" DestinationFolder="$(SolutionDir)nuget\" Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
     </Target>
