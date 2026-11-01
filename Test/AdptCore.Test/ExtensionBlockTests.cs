@@ -619,7 +619,7 @@ internal sealed class ExtensionBlockTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <precondition> exception '{InvalidOperationCref}' in '{RepeatSkeletonName}'."]));
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <precondition> cref '{InvalidOperationCref}' in '{RepeatSkeletonName}'."]));
     }
 
     [Test]

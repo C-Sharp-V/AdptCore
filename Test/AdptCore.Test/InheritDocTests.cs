@@ -120,7 +120,7 @@ internal sealed class InheritDocTests
     [TestCase($"""<param name="{SampleMembers.ParamName}">Parameter.</param>""")]
     [TestCase($"""<exception cref="{ArgumentNullCref}">{SampleMembers.NullDescription}</exception>""")]
     [TestCase($"""<exception cref="{InvalidOperationCref}">Ignored type.</exception>""")]
-    [TestCase($"""<precondition exception="{ArgumentNullCref}" condition="text is not null">Declared.</precondition>""")]
+    [TestCase($"""<precondition cref="{ArgumentNullCref}" condition="text is not null">Declared.</precondition>""")]
     [TestCase("""<postcondition condition="Result is not null">Declared.</postcondition>""")]
     public async Task TestInheritDocWithOtherChild(string otherChild)
     {

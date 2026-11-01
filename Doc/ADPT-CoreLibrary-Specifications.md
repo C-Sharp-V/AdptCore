@@ -31,7 +31,7 @@ All classes are grouped in the `CSharpV.Adpt.Core` namespace.
 
 ### Versioning
 
-This is the specification of version 4.0 of the core library. It references:
+This is the specification of version 4.1 of the core library. It references:
 + Version 2.0 of the [data model][data-model-spec].
 + Version 2.0 of the [data model extensions][data-model-extensions-spec].
 
@@ -71,6 +71,8 @@ Version 4.0 makes patterns independent of the position of the parameters in the 
 A documentation file or a code contract that is accepted by version 3.0 is still accepted. With a list that contains the known patterns of version 3.0, renumbered in canonical form, an exception description that version 3.0 converts is converted to the same condition. A description that refers to parameters at other positions than the ones a known pattern of version 3.0 expected, such as a null check on the third parameter, is now converted as well.
 
 Version 4.0 also adds the `ConverterOptions.Culture` property, which lets the client choose the culture used to format the numbers in the messages sent by `PrintPatternsAsync` and `PrintStatsAsync` (see the [ConverterOptions Class](#converteroptions-class) section). Its default value is the current culture, as in version 3.0, but read when the options are created rather than when messages are formatted.
+
+Version 4.1 reads the exception type of a `<precondition>` element from its `cref` attribute instead of its `exception` attribute (see the [Method Parsing](#method-parsing) section). The compiler resolves a `cref` attribute and writes the `T:` prefix that the library requires, but copies an `exception` attribute unchanged, so version 4.0 rejected every `<precondition>` element that the compiler wrote. Version 4.1 also ignores a `<precondition>` element whose `cref` attribute the compiler could not resolve, as it does for an `<exception>` element. It requires no new version of the data model or of the data model extensions. A `<precondition>` element with an `exception` attribute and no `cref` attribute, which version 4.0 accepts if the value was written with the `T:` prefix, is now an error. Code contracts are not affected.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -525,15 +527,20 @@ While the exception description may contain child tags, it is treated as plain t
 The `<precondition>` and `<postcondition>` elements are not part of [Annex D of the C# language definition][csharp-definition-annex-d]. They let the author of the documentation declare a condition explicitly, as a C# boolean expression, rather than have the library infer it from an `<exception>` element. For example:
 
 ```xml
-<precondition exception="T:System.ArgumentNullException" condition="text is not null">Text is required.</precondition>
+<precondition cref="T:System.ArgumentNullException" condition="text is not null">Text is required.</precondition>
 <postcondition condition="Result.Length &gt; 0">The result is not empty.</postcondition>
 ```
 
+In the source code, the `cref` attribute of a `<precondition>` element names the exception type as in an `<exception>` element, such as `cref="ArgumentNullException"`, and the compiler resolves it in the same way. The documentation file therefore contains the resolved name, with the `T:` prefix, or the `!:` prefix if the compiler could not resolve it.
+
 Validity of `<precondition>`:
-+ This element must contain an `exception` attribute with value a string.
-+ The `exception` string must begin with `T:`, and `TryParseFullTypeName` from the data model extensions must return `true` for what follows. No prefix other than `T:` is supported.
-+ The exception type, the `FullTypeName` object returned by `TryParseFullTypeName`, must be either `System.ArgumentException`, `System.ArgumentNullException` or `System.ArgumentOutOfRangeException`.
-+ This element must contain a `condition` attribute with value a string. This value, trimmed, must not be the empty string.
++ This element must contain a `cref` attribute with value a string.
++ The `cref` string must begin with `T:` or `!:`.
++ If it begins with `T:`, `TryParseFullTypeName` from the data model extensions must return `true` for what follows. No prefix other than `T:` and `!:` is supported.
++ If it begins with `T:`, the exception type, the `FullTypeName` object returned by `TryParseFullTypeName`, must be either `System.ArgumentException`, `System.ArgumentNullException` or `System.ArgumentOutOfRangeException`.
++ If it begins with `T:`, this element must contain a `condition` attribute with value a string. This value, trimmed, must not be the empty string.
+
+If the `cref` string begins with `!:`, the `<precondition>` element is ignored, as an `<exception>` element would be: the rest of the string and the `condition` attribute are not checked, and the element produces no precondition. The library does not report it, since the compiler already reports warning CS1574.
 
 Validity of `<postcondition>`:
 + This element must contain a `condition` attribute with value a string. This value, trimmed, must not be the empty string.

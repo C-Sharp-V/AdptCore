@@ -100,7 +100,7 @@ public class TextBuffer : IDisposable, IComparable<TextBuffer>
     /// <param name="position">The position.</param>
     /// <param name="value">The text to insert.</param>
     /// <exception cref="ArgumentNullException"><paramref name="value" /> is <see langword="null" />.</exception>
-    /// <precondition exception="T:System.ArgumentOutOfRangeException" condition="position &gt;= 0 &amp;&amp; position &lt;= Text.Length">
+    /// <precondition cref="ArgumentOutOfRangeException" condition="position &gt;= 0 &amp;&amp; position &lt;= Text.Length">
     /// <paramref name="position" /> is within the text.
     /// </precondition>
     /// <postcondition condition="Text.Length == Old(Text.Length) + value.Length">The text grows by the inserted length.</postcondition>

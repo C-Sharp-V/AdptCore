@@ -315,10 +315,14 @@ public sealed partial class Converter
 
         foreach (XElement Element in preconditionElementList)
         {
-            if (!TryParsePrecondition(methodFullName, Element, out Precondition Declared))
+            if (!TryParsePrecondition(methodFullName, Element, out Precondition Declared, out bool IsSupported))
+            {
+                Debug.Assert(!IsSupported, "In case of error, the precondition is not supported.");
                 return false;
+            }
 
-            preconditionList.Add(Declared);
+            if (IsSupported)
+                preconditionList.Add(Declared);
         }
 
         return true;
@@ -339,22 +343,28 @@ public sealed partial class Converter
         return true;
     }
 
-    private bool TryParsePrecondition(string methodFullName, XElement element, out Precondition declared)
+    private bool TryParsePrecondition(string methodFullName, XElement element, out Precondition declared, out bool isSupported)
     {
-        string Exception = element.Attribute(ExceptionAttributeName)?.Value ?? string.Empty;
+        string Cref = element.Attribute(CrefAttributeName)?.Value ?? string.Empty;
         declared = Precondition.Empty;
+        isSupported = false;
 
-        if (!Exception.StartsWith(TypePrefix, StringComparison.Ordinal) ||
-            !StringFormatHelper.TryParseFullTypeName(Exception[TypePrefix.Length..], out FullTypeName ExceptionType) ||
+        // The compiler already reports an unresolved cref with warning CS1574.
+        if (Cref.StartsWith(UnresolvedPrefix, StringComparison.Ordinal))
+            return true;
+
+        if (!Cref.StartsWith(TypePrefix, StringComparison.Ordinal) ||
+            !StringFormatHelper.TryParseFullTypeName(Cref[TypePrefix.Length..], out FullTypeName ExceptionType) ||
             !IsSupportedException(ExceptionType))
         {
-            return ReportError($"Invalid <{PreconditionElementName}> exception '{Exception}' in '{methodFullName}'.");
+            return ReportError($"Invalid <{PreconditionElementName}> cref '{Cref}' in '{methodFullName}'.");
         }
 
         if (!TryParseCondition(methodFullName, element, PreconditionElementName, out string Condition))
             return false;
 
         declared = new Precondition(Condition, ExceptionType, ReadContent(element).Trim(), ConditionSource.Declared);
+        isSupported = true;
         return true;
     }
 
@@ -466,7 +476,6 @@ public sealed partial class Converter
     private const string InheritDocElementName = "inheritdoc";
     private const string NameAttributeName = "name";
     private const string CrefAttributeName = "cref";
-    private const string ExceptionAttributeName = "exception";
     private const string ConditionAttributeName = "condition";
     private const string TypePrefix = "T:";
     private const string MethodPrefix = "M:";

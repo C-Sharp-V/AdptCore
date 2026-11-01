@@ -8,15 +8,15 @@
 
         <AssemblyName>CSharpV.Adpt.Core</AssemblyName>
         <RootNamespace>CSharpV.Adpt.Core</RootNamespace>
-        <Version>4.0.2</Version>
+        <Version>4.1.0</Version>
         <Authors>David Le Bansais</Authors>
         <Company>C-Sharp-V</Company>
         <Product />
         <Title>C#V ADPT Core Library</Title>
         <Description>Core Library of the C#V Assembly Documentation Parser Tool.</Description>
         <Copyright>Copyright © 2026 David Le Bansais</Copyright>
-        <AssemblyVersion>4.0.2.12</AssemblyVersion>
-        <FileVersion>4.0.2.12</FileVersion>
+        <AssemblyVersion>4.1.0.13</AssemblyVersion>
+        <FileVersion>4.1.0.13</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/AdptCore</RepositoryUrl>
         <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
 

@@ -46,7 +46,7 @@ internal static class DocumentationBuilder
         => $"""<inheritdoc cref="{cref}"/>""";
 
     public static string PreconditionTag(string exceptionCref, string condition, string description)
-        => $"""<precondition exception="{exceptionCref}" condition="{EscapeAttribute(condition)}">{description}</precondition>""";
+        => $"""<precondition cref="{exceptionCref}" condition="{EscapeAttribute(condition)}">{description}</precondition>""";
 
     public static string PostconditionTag(string condition, string description)
         => $"""<postcondition condition="{EscapeAttribute(condition)}">{description}</postcondition>""";

@@ -47,7 +47,7 @@ internal sealed class DeclaredConditionTests
         const string Unescaped = "a < b && c > 0";
 
         string Method = MethodMember(SampleMembers.MethodFullName,
-                                     $"""<precondition exception="{ArgumentCref}" condition="{Escaped}">{Description}</precondition>""",
+                                     $"""<precondition cref="{ArgumentCref}" condition="{Escaped}">{Description}</precondition>""",
                                      $"""<postcondition condition="{Escaped}">{Description}</postcondition>""");
 
         MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
@@ -87,8 +87,8 @@ internal sealed class DeclaredConditionTests
         Assert.That(Bar.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Content)]));
     }
 
-    [TestCase($"""<precondition exception="{ArgumentCref}" condition="{Condition}"/>""", $"""<postcondition condition="{Condition}"/>""")]
-    [TestCase($"""<precondition exception="{ArgumentCref}" condition="{Condition}">   </precondition>""", $"""<postcondition condition="{Condition}">   </postcondition>""")]
+    [TestCase($"""<precondition cref="{ArgumentCref}" condition="{Condition}"/>""", $"""<postcondition condition="{Condition}"/>""")]
+    [TestCase($"""<precondition cref="{ArgumentCref}" condition="{Condition}">   </precondition>""", $"""<postcondition condition="{Condition}">   </postcondition>""")]
     public async Task TestEmptyDescription(string precondition, string postcondition)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, precondition, postcondition);
@@ -104,8 +104,8 @@ internal sealed class DeclaredConditionTests
     public async Task TestOtherAttributesIgnored()
     {
         string Method = MethodMember(SampleMembers.MethodFullName,
-                                     $"""<precondition cref="invalid" exception="{ArgumentCref}" condition="{Condition}">{Description}</precondition>""",
-                                     $"""<postcondition exception="invalid" condition="{Condition}">{Description}</postcondition>""");
+                                     $"""<precondition exception="invalid" cref="{ArgumentCref}" condition="{Condition}">{Description}</precondition>""",
+                                     $"""<postcondition cref="invalid" condition="{Condition}">{Description}</postcondition>""");
 
         MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
 
@@ -148,14 +148,15 @@ internal sealed class DeclaredConditionTests
     }
 
     [TestCase($"""<precondition condition="{Condition}">Text.</precondition>""", "")]
-    [TestCase($"""<precondition exception="" condition="{Condition}">Text.</precondition>""", "")]
-    [TestCase($"""<precondition exception="System.ArgumentException" condition="{Condition}">Text.</precondition>""", "System.ArgumentException")]
-    [TestCase($"""<precondition exception="M:System.ArgumentException" condition="{Condition}">Text.</precondition>""", "M:System.ArgumentException")]
-    [TestCase($"""<precondition exception="T:ArgumentException" condition="{Condition}">Text.</precondition>""", "T:ArgumentException")]
-    [TestCase($"""<precondition exception="T:" condition="{Condition}">Text.</precondition>""", "T:")]
-    [TestCase($"""<precondition exception="{InvalidOperationCref}" condition="{Condition}">Text.</precondition>""", InvalidOperationCref)]
-    [TestCase($"""<precondition exception="T:Ns.ArgumentException" condition="{Condition}">Text.</precondition>""", "T:Ns.ArgumentException")]
-    public async Task TestInvalidPreconditionException(string precondition, string exception)
+    [TestCase($"""<precondition exception="{ArgumentCref}" condition="{Condition}">Text.</precondition>""", "")]
+    [TestCase($"""<precondition cref="" condition="{Condition}">Text.</precondition>""", "")]
+    [TestCase($"""<precondition cref="System.ArgumentException" condition="{Condition}">Text.</precondition>""", "System.ArgumentException")]
+    [TestCase($"""<precondition cref="M:System.ArgumentException" condition="{Condition}">Text.</precondition>""", "M:System.ArgumentException")]
+    [TestCase($"""<precondition cref="T:ArgumentException" condition="{Condition}">Text.</precondition>""", "T:ArgumentException")]
+    [TestCase($"""<precondition cref="T:" condition="{Condition}">Text.</precondition>""", "T:")]
+    [TestCase($"""<precondition cref="{InvalidOperationCref}" condition="{Condition}">Text.</precondition>""", InvalidOperationCref)]
+    [TestCase($"""<precondition cref="T:Ns.ArgumentException" condition="{Condition}">Text.</precondition>""", "T:Ns.ArgumentException")]
+    public async Task TestInvalidPreconditionCref(string precondition, string cref)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, precondition);
 
@@ -163,12 +164,26 @@ internal sealed class DeclaredConditionTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <precondition> exception '{exception}' in '{SampleMembers.MethodFullName}'."]));
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid <precondition> cref '{cref}' in '{SampleMembers.MethodFullName}'."]));
     }
 
-    [TestCase($"""<precondition exception="{ArgumentCref}">Text.</precondition>""", "")]
-    [TestCase($"""<precondition exception="{ArgumentCref}" condition="">Text.</precondition>""", "")]
-    [TestCase($"""<precondition exception="{ArgumentCref}" condition="   ">Text.</precondition>""", "   ")]
+    [TestCase($"""<precondition cref="!:ArgumentException" condition="{Condition}">{Description}</precondition>""")]
+    [TestCase($"""<precondition cref="!:" condition="{Condition}">{Description}</precondition>""")]
+    [TestCase($"""<precondition cref="!:Not a type name at all">{Description}</precondition>""")]
+    public async Task TestUnresolvedPreconditionIgnored(string precondition)
+    {
+        string Method = MethodMember(SampleMembers.MethodFullName, precondition, PostconditionTag(Condition, Description));
+
+        MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Bar.Preconditions, Is.Empty);
+        Assert.That(Bar.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
+    }
+
+    [TestCase($"""<precondition cref="{ArgumentCref}">Text.</precondition>""", "")]
+    [TestCase($"""<precondition cref="{ArgumentCref}" condition="">Text.</precondition>""", "")]
+    [TestCase($"""<precondition cref="{ArgumentCref}" condition="   ">Text.</precondition>""", "   ")]
     public async Task TestInvalidPreconditionCondition(string precondition, string condition)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, precondition);

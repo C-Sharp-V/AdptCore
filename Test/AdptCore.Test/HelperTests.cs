@@ -169,7 +169,7 @@ internal sealed class HelperTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Precondition.Name.LocalName, Is.EqualTo("precondition"));
-        Assert.That(Precondition.Attribute("exception")?.Value, Is.EqualTo(DocumentationBuilder.ArgumentCref));
+        Assert.That(Precondition.Attribute("cref")?.Value, Is.EqualTo(DocumentationBuilder.ArgumentCref));
         Assert.That(Precondition.Attribute("condition")?.Value, Is.EqualTo(Condition));
         Assert.That(Precondition.Value, Is.EqualTo("The description."));
         Assert.That(Postcondition.Name.LocalName, Is.EqualTo("postcondition"));
