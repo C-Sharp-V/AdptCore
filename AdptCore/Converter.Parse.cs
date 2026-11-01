@@ -2,6 +2,7 @@ namespace CSharpV.Adpt.Core;
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -150,10 +151,10 @@ public sealed partial class Converter
             return ParseMarker(state, typeFullName, GroupingName, member);
         }
 
-        if (!StringFormatHelper.TryParseDeclaringTypeSignature(typeFullName, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts))
+        if (!StringFormatHelper.TryParseDeclaringTypeSignature(typeFullName, out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts))
             return ReportError($"Unsupported type name '{typeFullName}'.");
 
-        string TypeName = StringFormatHelper.ToTypeName(Parts.Segments);
+        string TypeName = StringFormatHelper.ToTypeName(Parts.Segments.AsSpan());
 
         state.AddDocumentedType(Parts.NamespaceQualifiedName, TypeName, Parts.GenericParameterCount, typeFullName);
         return true;
@@ -234,12 +235,12 @@ public sealed partial class Converter
         parameterCount = 0;
 
         if (signature.Length == 0 ||
-            !StringFormatHelper.TryParseMethodSignature(signature, typeParameterCount, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) Parts))
+            !StringFormatHelper.TryParseMethodSignature(signature, typeParameterCount, out (string Identifier, int MethodGenericParameterCount, ImmutableArray<string> Parameters, string ReturnType) Parts))
         {
             return false;
         }
 
-        parameterCount = Parts.Parameters.Count();
+        parameterCount = Parts.Parameters.Length;
         return true;
     }
 

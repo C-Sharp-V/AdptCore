@@ -2,6 +2,7 @@ namespace CSharpV.Adpt.Core;
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
 using System.Xml.Linq;
@@ -143,10 +144,10 @@ public sealed partial class Converter
                 string Signature = name[SignatureStart..];
 
                 if (Signature.Length != 0 &&
-                    StringFormatHelper.TryParseMethodSignature(Signature, Arity, out (string Identifier, int MethodGenericParameterCount, IEnumerable<string> Parameters, string ReturnType) Parts))
+                    StringFormatHelper.TryParseMethodSignature(Signature, Arity, out (string Identifier, int MethodGenericParameterCount, ImmutableArray<string> Parameters, string ReturnType) Parts))
                 {
                     groupingName = Grouping;
-                    parameterCount = Parts.Parameters.Count();
+                    parameterCount = Parts.Parameters.Length;
                     return true;
                 }
             }

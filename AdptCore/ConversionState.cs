@@ -245,9 +245,9 @@ internal sealed class ConversionState
 
         foreach (TypeContract Type in namespaceContract.Types)
         {
-            if (StringFormatHelper.TryParseDeclaringTypeSignature(Type.Signature, out (string NamespaceQualifiedName, IEnumerable<TypeSegment> Segments, int GenericParameterCount) Parts))
+            if (StringFormatHelper.TryParseDeclaringTypeSignature(Type.Signature, out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts))
             {
-                string TypeName = StringFormatHelper.ToTypeName(Parts.Segments);
+                string TypeName = StringFormatHelper.ToTypeName(Parts.Segments.AsSpan());
                 TypeNameList.Add(TypeName);
                 MethodTable[TypeName] = [.. Type.Methods.Select(p => new FullMethodName(NamespaceName, TypeName, p.Signature))];
             }
