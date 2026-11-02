@@ -736,7 +736,7 @@ internal sealed class ExtensionBlockTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition> or <postcondition> elements in '{AccessorFullName}'."]));
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{AccessorFullName}'."]));
     }
 
     [TestCase($"{TypeFullName}.{Grouping}")]

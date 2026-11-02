@@ -37,6 +37,16 @@ internal sealed record DocumentedMethod
     public ImmutableArray<Postcondition> DeclaredPostconditions { get; init; } = [];
 
     /// <summary>
+    /// Gets a value indicating whether the method is declared not to throw, with a <c>&lt;nothrow&gt;</c> element. The default is <see langword="false"/>.
+    /// </summary>
+    public bool IsDeclaredNotToThrow { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the method is declared to throw an exception other than those of its preconditions, with an <c>&lt;exception&gt;</c> element. The default is <see langword="false"/>.
+    /// </summary>
+    public bool IsDeclaredToThrow { get; init; }
+
+    /// <summary>
     /// Gets the inherited method signature, <see cref="FullMethodName.Empty"/> if the documentation is inherited from a method that is not named, or <see langword="null"/> if the documentation is explicit. The default is <see langword="null"/>.
     /// </summary>
     public FullMethodName? InheritDoc { get; init; }

@@ -31,7 +31,7 @@ All classes are grouped in the `CSharpV.Adpt.Core` namespace.
 
 ### Versioning
 
-This is the specification of version 4.1 of the core library. It references:
+This is the specification of version 4.2 of the core library. It references:
 + Version 2.0 of the [data model][data-model-spec].
 + Version 2.0 of the [data model extensions][data-model-extensions-spec].
 
@@ -73,6 +73,8 @@ A documentation file or a code contract that is accepted by version 3.0 is still
 Version 4.0 also adds the `ConverterOptions.Culture` property, which lets the client choose the culture used to format the numbers in the messages sent by `PrintPatternsAsync` and `PrintStatsAsync` (see the [ConverterOptions Class](#converteroptions-class) section). Its default value is the current culture, as in version 3.0, but read when the options are created rather than when messages are formatted.
 
 Version 4.1 reads the exception type of a `<precondition>` element from its `cref` attribute instead of its `exception` attribute (see the [Method Parsing](#method-parsing) section). The compiler resolves a `cref` attribute and writes the `T:` prefix that the library requires, but copies an `exception` attribute unchanged, so version 4.0 rejected every `<precondition>` element that the compiler wrote. Version 4.1 also ignores a `<precondition>` element whose `cref` attribute the compiler could not resolve, as it does for an `<exception>` element. It requires no new version of the data model or of the data model extensions. A `<precondition>` element with an `exception` attribute and no `cref` attribute, which version 4.0 accepts if the value was written with the `T:` prefix, is now an error. Code contracts are not affected.
+
+Version 4.2 adds the `<nothrow>` element, which declares that a method throws no exception other than those of its preconditions, and sets the `NoThrow` member of its method contract (see the [Method Parsing](#method-parsing) and [Method Contract Merge](#method-contract-merge) sections). It requires no new version of the data model or of the data model extensions. A documentation file without `<nothrow>` elements and a code contract that are accepted by version 4.1 are still accepted, and converted with the same result, except that a method contract whose `NoThrow` member is `true` gets `false` if the documentation of the method has an `<exception>` element that declares it to throw. Version 4.1 ignores `<nothrow>` elements: a method that has one, with explicit documentation, now gets a method contract whose `NoThrow` member is `true`, even if it has no condition, and a `<nothrow>` element that is invalid, that is combined with an `<inheritdoc>` or an `<exception>` element, or whose method contract has a non-empty `Exceptions` member, is now an error.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -413,6 +415,7 @@ When the enumeration finds a new `<member>` element, it checks the following:
 + There can be zero or more `<exception>` child elements.
 + There can be zero or more `<precondition>` child elements.
 + There can be zero or more `<postcondition>` child elements.
++ There can be zero or more `<nothrow>` child elements.
 + There can be zero or more `<inheritdoc>` child elements.
 
 Other children of `<member>` are ignored.
@@ -437,7 +440,7 @@ If the attribute content is the name of a marker type, as defined in the [Extens
   * The type name, obtained from `Segments` using `ToTypeName`.
   * The type parameter count, `GenericParameterCount`, which is the total number of type parameters of the type and of the types that contain it. It is used later to validate method signatures.
 
-`<param>`, `<exception>`, `<precondition>`, `<postcondition>` and `<inheritdoc>` elements are just ignored in this case.
+`<param>`, `<exception>`, `<precondition>`, `<postcondition>`, `<nothrow>` and `<inheritdoc>` elements are just ignored in this case.
 
 Note that the documentation file does not tell a containing type that has no type parameters from a namespace. The library does not try to, and follows the namespace split of [the data model specification][data-model-spec], *Type Name* section: the type name starts at the first segment that has type parameters, or is the last segment if none does. For example:
 + `T:Ns.Outer.Inner` is processed as type `Inner` in namespace `Ns.Outer`, whether `Outer` is a namespace or a type.
@@ -499,7 +502,7 @@ Since the code contract is checked for validity with the same rules, it cannot c
 
 Note that an implementation method of an extension block (see the [Extension Blocks](#extension-blocks) section) whose signature is not supported is skipped before its `<inheritdoc>` element is read, and no pending method is created for it. If the skeleton member it inherits from has a supported signature, and no other implementation method inherits from it, the skeleton member is then an error.
 
-`<param>`, `<exception>`, `<precondition>`, `<postcondition>` and `<inheritdoc>` elements are checked for validity.
+`<param>`, `<exception>`, `<precondition>`, `<postcondition>`, `<nothrow>` and `<inheritdoc>` elements are checked for validity.
 
 Validity of `<param>`:
 + This element must contain a `name` attribute with value a string.
@@ -523,6 +526,8 @@ If the exception type is neither `System.ArgumentException`, `System.ArgumentNul
 The value of the `<exception>` element is then read as a string, including all child tags, and trimmed. If this value is the empty string, the element is ignored. Otherwise, this value is called the exception description.
 
 While the exception description may contain child tags, it is treated as plain text in the rest of this document.
+
+An `<exception>` element that is ignored still tells whether the method can throw an exception other than those of its preconditions. The method is declared to throw if it has an `<exception>` element whose `cref` attribute begins with `T:` and whose exception type is neither `System.ArgumentException`, `System.ArgumentNullException` nor `System.ArgumentOutOfRangeException`, or whose `cref` attribute begins with `!:`, since an unresolved type cannot be shown to be the exception of a precondition. An `<exception>` element for one of these three types, with or without a description, does not declare that the method throws.
 
 The `<precondition>` and `<postcondition>` elements are not part of [Annex D of the C# language definition][csharp-definition-annex-d]. They let the author of the documentation declare a condition explicitly, as a C# boolean expression, rather than have the library infer it from an `<exception>` element. For example:
 
@@ -551,9 +556,19 @@ The trimmed value of the `condition` attribute is called the declared condition.
 
 The value of the `<precondition>` or `<postcondition>` element is read as a string, including all child tags, and trimmed, as for an `<exception>` element. This value is called the declared description, and can be the empty string. As for the exception description, it is treated as plain text.
 
+The `<nothrow>` element is not part of [Annex D of the C# language definition][csharp-definition-annex-d] either. It declares that the method throws no exception other than those of its preconditions, as stated by the `NoThrow` member of the `MethodContract` class in [the data model specification][data-model-spec]. It is written `<nothrow/>`.
+
+Validity of `<nothrow>`:
++ There can be at most one `<nothrow>` element. More than one is an error.
++ This element must have no attribute.
++ This element must have no child element, and its value, trimmed, must be the empty string.
++ There must be no `<exception>` element, including one that is otherwise ignored, such as an element whose `cref` attribute begins with `!:` or whose exception type is not supported. A method that throws no exception other than those of its preconditions documents them with `<precondition>` elements.
+
+Finding an invalid `<nothrow>` is an error. If there is a `<nothrow>` element, the method is declared not to throw.
+
 Validity of `<inheritdoc>`:
 + There can be at most one `<inheritdoc>` element. More than one is an error.
-+ There must be no `<param>`, `<exception>`, `<precondition>` or `<postcondition>` elements. Mixing inherited and explicit documentation is not supported.
++ There must be no `<param>`, `<exception>`, `<precondition>`, `<postcondition>` or `<nothrow>` elements. Mixing inherited and explicit documentation is not supported.
 + This element can have no `cref` attribute. It is then called an empty `<inheritdoc/>` element: the documentation is inherited, but the method it is inherited from is not named.
 + If this element has a `cref` attribute, its value must begin with `M:` followed by a valid full method signature as defined by [the data model extensions specification][data-model-extensions-spec]. The part that follows `M:` is first normalized, as specified in the [Explicit Implementation Names](#explicit-implementation-names) section, then checked using the `TryParseFullMethodSignature` method of the data model extensions. This method returns a `FullMethodName` object when successful. In particular, an empty `cref` attribute (`cref=""`) is invalid. As for the method signature in the `name` attribute, parameters of the inherited method can be arrays, pointers, or passed by reference.
 + As an exception to the previous rule, a `cref` attribute that begins with `M:` or `P:` followed by the current type full name and `.<G>$` names a member of an extension block. Its validity is checked as specified in the [Extension Blocks](#extension-blocks) section.
@@ -621,7 +636,9 @@ If a `<member>` element is a valid method, then according to the rules of the pr
   * The exception description is a non-empty string.
 + The method has zero or more declared preconditions, obtained from `<precondition>` elements, in the order of the elements. Each has an exception type that is either `System.ArgumentException`, `System.ArgumentNullException` or `System.ArgumentOutOfRangeException`, a declared condition that is a non-empty string, and a declared description that can be the empty string.
 + The method has zero or more declared postconditions, obtained from `<postcondition>` elements, in the order of the elements. Each has a declared condition that is a non-empty string, and a declared description that can be the empty string.
-+ The method may have an inherited method signature, possibly `FullMethodName.Empty`, in which case the lists of parameters, exceptions, declared preconditions and declared postconditions are empty.
++ The method may be declared not to throw, from a `<nothrow>` element, in which case the list of exceptions is empty and the method is not declared to throw.
++ The method may be declared to throw, from an `<exception>` element, as specified in the [Method Parsing](#method-parsing) section.
++ The method may have an inherited method signature, possibly `FullMethodName.Empty`, in which case the lists of parameters, exceptions, declared preconditions and declared postconditions are empty, and the method is neither declared not to throw nor declared to throw.
 
 The `MethodCount` field is incremented. This count encompasses all valid methods, whether they have an explicit or inherited documentation.
 
@@ -657,18 +674,23 @@ If there is an inherited method signature the `InheritDoc` of the `MethodContrac
 Otherwise the documentation is explicit, and the conditions of the current method code contract are regenerated:
 + Its preconditions are merged with the parameters, the exceptions and the declared preconditions from the `<member>` element, and with the receiver for an instance member of an extension block, as specified in the [Merging Preconditions](#merging-preconditions) section.
 + Its postconditions are merged with the declared postconditions from the `<member>` element, as specified in the [Merging Postconditions](#merging-postconditions) section.
-+ `InheritDoc` is set to `null`. The `Exceptions` and `NoThrow` members are left untouched.
++ `InheritDoc` is set to `null`. The `Exceptions` member is left untouched.
++ If the method is declared not to throw, `NoThrow` is set to `true`. Otherwise, if the method is declared to throw, `NoThrow` is set to `false`. Otherwise, it is left untouched.
 
-The conditions generated by a previous conversion, whose `Source` member is `ConditionSource.Declared` or `ConditionSource.Inferred`, are replaced by those generated from the current documentation, and the conditions written by hand, whose `Source` member is `ConditionSource.Manual`, are kept. This form of merge doesn't fail either, but its result can have no precondition and no postcondition.
+The conditions generated by a previous conversion, whose `Source` member is `ConditionSource.Declared` or `ConditionSource.Inferred`, are replaced by those generated from the current documentation, and the conditions written by hand, whose `Source` member is `ConditionSource.Manual`, are kept. Its result can have no precondition and no postcondition.
+
+The library never writes the `Exceptions` member: its content, if any, was written by hand. If the method is declared not to throw and `Exceptions` is not empty, the merged method contract would be invalid, as specified in [the data model specification][data-model-spec]: this is an error. Otherwise, this form of merge doesn't fail either.
+
+Unlike a condition, `NoThrow` does not record whether it was set by hand or by a previous conversion. It is therefore set to `false` from explicit documentation only when the documentation states that the method throws: a value of `true` written by hand, for example in the method contract of a library whose documentation has no `<nothrow>` element, is kept, unless the documentation of the method has an `<exception>` element that contradicts it. An `<exception>` element for one of the three argument exceptions does not contradict it, since these are the exceptions of preconditions: the documentation files of the .NET reference packs have such elements on most methods. As a consequence, removing the `<nothrow>` element from the documentation of a method does not change its method contract, unless an `<exception>` element that declares the method to throw is added: otherwise, `NoThrow` must be set to `false` by hand.
 
 ### After Merge
 
-If the method was not a match in the type code contract, the documentation is explicit, and the merged method contract has no precondition and no postcondition, the method contract is not added to the code contract, and we just loop to consider the next member. A method contract is not created for a method whose documentation produces no condition.
+If the method was not a match in the type code contract, the documentation is explicit, and the merged method contract has no precondition, no postcondition and its `NoThrow` member is `false`, the method contract is not added to the code contract, and we just loop to consider the next member. A method contract is not created for a method whose documentation produces no condition and does not declare that the method does not throw.
 
 Otherwise, if the method was a match in the type code contract, the type code contract is updated with the merged `MethodContract` object, otherwise this object is added to the list of methods for that type. We do the same replace-or-add operations for the `TypeContract` and `NamespaceContract` objects, to obtain the updated code contract.
 
 Note that the method contract is updated even when the documentation produces no condition. In particular:
-+ If all `<exception>`, `<precondition>` and `<postcondition>` elements are removed from the documentation of a method, the conditions generated from them are removed from its method contract.
++ If all `<exception>`, `<precondition>` and `<postcondition>` elements are removed from the documentation of a method, the conditions generated from them are removed from its method contract. If the documentation also had a `<nothrow>` element, `NoThrow` stays `true`, as specified in the [Method Contract Merge](#method-contract-merge) section.
 + If the documentation of a method switches from inherited to explicit, `InheritDoc` is set to `null`.
 
 If `DisplayAlteredMethods` is `true` in options, and the merged method contract was added to the type code contract, or replaced a method contract that is not equal to it, we send a message to the client with `LogLevel.Information` and the following content verbatim: `<namespace>.<type>.<method>.` where `<namespace>`, `<type>` and `<method>` are replaced with the current namespace name, current type name and current method signature, respectively. Equality is that of the `MethodContract` class, as specified in [the data model specification][data-model-spec]. As a consequence, converting the same documentation twice in a row sends no such message the second time.
@@ -773,7 +795,7 @@ The pending method table maps a string, the name of an extension member, to a li
 
 When a type member is a marker type:
 + There can be zero or one `<param>` child element. More than one is an error. If there is one, it is checked for validity as specified in the [Method Parsing](#method-parsing) section.
-+ `<exception>` and `<inheritdoc>` elements are ignored.
++ `<exception>`, `<nothrow>` and `<inheritdoc>` elements are ignored.
 + The grouping type name in the name of the marker type becomes the current grouping type name.
 + The value of the `name` attribute of the `<param>` element becomes the current receiver name. Without a `<param>` element, the current receiver name is the empty string.
 
@@ -799,7 +821,7 @@ The `<member>` elements of extension properties themselves, with a `P:` prefix, 
 
 When a method member is a skeleton member:
 + The attribute content must be the name of an extension member, otherwise it is an error. In particular, unlike a method whose signature is not supported (see the [Method Parsing](#method-parsing) section), a skeleton member whose skeleton signature is not supported is not skipped. Skeleton members are generated by the C# compiler, with names that cannot be written in source code, so an unsupported one is not expected from another tool, and skipping it would leave its pending methods unmatched.
-+ `<param>`, `<exception>`, `<precondition>`, `<postcondition>` and `<inheritdoc>` elements are checked for validity as specified in the [Method Parsing](#method-parsing) section, and the declared preconditions, the declared postconditions and the inherited method signature, if any, are obtained the same way. A `cref` attribute of `<inheritdoc>` that names a member of an extension block is an error: inheriting the documentation of an extension member from another extension member is not supported.
++ `<param>`, `<exception>`, `<precondition>`, `<postcondition>`, `<nothrow>` and `<inheritdoc>` elements are checked for validity as specified in the [Method Parsing](#method-parsing) section, and the declared preconditions, the declared postconditions, whether the member is declared not to throw or declared to throw, and the inherited method signature, if any, are obtained the same way. A `cref` attribute of `<inheritdoc>` that names a member of an extension block is an error: inheriting the documentation of an extension member from another extension member is not supported.
 + If the `cref` attribute of `<inheritdoc>` names a member that is not a method, the skeleton member is skipped, as specified below.
 + The receiver name of the skeleton member is the current receiver name if the grouping type name in the name of the extension member is the current grouping type name. Otherwise, it is the empty string.
 + The attribute content must be a key of the pending method table, otherwise it is an error. The entry is removed from the table, and its list of pending methods is processed in order.
@@ -815,7 +837,7 @@ For each pending method, the number of parameters of the implementation method i
 
 The parameters of the pending method are the parameters of the skeleton member, obtained from its `<param>` elements. The receiver is not one of them: for an instance member, the receiver name of the skeleton member is used as the receiver of the pending method, as specified in the [Converting Exceptions To Preconditions](#converting-exceptions-to-preconditions) section. For a static member, or if the receiver name is the empty string, the pending method has no receiver.
 
-The exceptions, the declared preconditions, the declared postconditions and the inherited method signature of the pending method are those of the skeleton member. A declared condition is taken as is: it names the receiver with the name used in the source code.
+The exceptions, the declared preconditions, the declared postconditions, whether it is declared not to throw or declared to throw, and the inherited method signature of the pending method are those of the skeleton member. A declared condition is taken as is: it names the receiver with the name used in the source code.
 
 The pending method is then processed as specified in the [Valid Method Parsing](#valid-method-parsing) section, from the search in the code contract onward, using the namespace name, type name, type full name and method signature of the pending method instead of the current values. This includes the [Method Contract Merge](#method-contract-merge) and the [After Merge](#after-merge) sections, except that we don't loop to consider the next member until all pending methods of the list have been processed. In particular, when the skeleton member has explicit documentation, `InheritDoc` is set to `null` in the method contract of the implementation method, and the message sent when `DisplayAlteredMethods` is `true` names the implementation method.
 

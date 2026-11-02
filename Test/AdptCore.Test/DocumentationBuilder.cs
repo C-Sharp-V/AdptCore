@@ -12,6 +12,7 @@ internal static class DocumentationBuilder
     public const string ArgumentNullCref = "T:System.ArgumentNullException";
     public const string ArgumentOutOfRangeCref = "T:System.ArgumentOutOfRangeException";
     public const string InvalidOperationCref = "T:System.InvalidOperationException";
+    public const string NoThrowTag = "<nothrow/>";
 
     public static string Build(params IEnumerable<string> members)
         => BuildWithAssembly(DefaultAssembly, members);

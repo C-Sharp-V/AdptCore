@@ -130,7 +130,7 @@ internal sealed class InheritDocTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition> or <postcondition> elements in '{SampleMembers.MethodFullName}'."]));
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{SampleMembers.MethodFullName}'."]));
     }
 
     [TestCase("""<inheritdoc cref=""/>""", "")]
@@ -295,7 +295,7 @@ internal sealed class InheritDocTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition> or <postcondition> elements in '{SampleMembers.MethodFullName}'."]));
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{SampleMembers.MethodFullName}'."]));
     }
 
     [Test]
@@ -436,7 +436,7 @@ internal sealed class InheritDocTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition> or <postcondition> elements in '{SampleMembers.MethodFullName}'."]));
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{SampleMembers.MethodFullName}'."]));
     }
 
     [Test]

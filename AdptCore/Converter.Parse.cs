@@ -252,13 +252,15 @@ public sealed partial class Converter
         XElement[] ExceptionElementList = [.. member.Elements(ExceptionElementName)];
         XElement[] PreconditionElementList = [.. member.Elements(PreconditionElementName)];
         XElement[] PostconditionElementList = [.. member.Elements(PostconditionElementName)];
+        XElement[] NoThrowElementList = [.. member.Elements(NoThrowElementName)];
         XElement[] InheritDocList = [.. member.Elements(InheritDocElementName)];
-        int ExplicitElementCount = ParamList.Length + ExceptionElementList.Length + PreconditionElementList.Length + PostconditionElementList.Length;
+        int ExplicitElementCount = ParamList.Length + ExceptionElementList.Length + PreconditionElementList.Length + PostconditionElementList.Length + NoThrowElementList.Length;
 
         if (!TryParseParams(methodFullName, ParamList, out List<string> ParameterList) ||
-            !TryParseExceptions(methodFullName, ExceptionElementList, out List<DocumentedException> ExceptionList) ||
+            !TryParseExceptions(methodFullName, ExceptionElementList, out List<DocumentedException> ExceptionList, out bool IsDeclaredToThrow) ||
             !TryParsePreconditions(methodFullName, PreconditionElementList, out List<Precondition> PreconditionList) ||
             !TryParsePostconditions(methodFullName, PostconditionElementList, out List<Postcondition> PostconditionList) ||
+            !TryParseNoThrow(methodFullName, NoThrowElementList, ExceptionElementList.Length, out bool IsDeclaredNotToThrow) ||
             !TryParseInheritDoc(methodFullName, InheritDocList, ExplicitElementCount, typeFullName, isExtensionCrefAllowed, out DocumentedMethod Inherited))
         {
             return false;
@@ -270,6 +272,8 @@ public sealed partial class Converter
             Exceptions = [.. ExceptionList],
             DeclaredPreconditions = [.. PreconditionList],
             DeclaredPostconditions = [.. PostconditionList],
+            IsDeclaredNotToThrow = IsDeclaredNotToThrow,
+            IsDeclaredToThrow = IsDeclaredToThrow,
         };
 
         return true;
@@ -290,9 +294,10 @@ public sealed partial class Converter
         return true;
     }
 
-    private bool TryParseExceptions(string methodFullName, XElement[] exceptionElementList, out List<DocumentedException> exceptionList)
+    private bool TryParseExceptions(string methodFullName, XElement[] exceptionElementList, out List<DocumentedException> exceptionList, out bool isDeclaredToThrow)
     {
         exceptionList = [];
+        isDeclaredToThrow = false;
 
         foreach (XElement Exception in exceptionElementList)
         {
@@ -304,8 +309,35 @@ public sealed partial class Converter
 
             if (IsSupported)
                 exceptionList.Add(Documented);
+
+            // An unresolved cref leaves the empty type, which cannot be shown to be the exception of a precondition either.
+            if (!IsSupportedException(Documented.Type))
+                isDeclaredToThrow = true;
         }
 
+        return true;
+    }
+
+    private bool TryParseNoThrow(string methodFullName, XElement[] noThrowElementList, int exceptionElementCount, out bool isDeclaredNotToThrow)
+    {
+        isDeclaredNotToThrow = false;
+
+        if (noThrowElementList.Length == 0)
+            return true;
+
+        if (noThrowElementList.Length > 1)
+            return ReportError($"More than one <{NoThrowElementName}> element in '{methodFullName}'.");
+
+        XElement NoThrow = noThrowElementList[0];
+
+        if (NoThrow.HasAttributes || NoThrow.HasElements || NoThrow.Value.Trim().Length > 0)
+            return ReportError($"Invalid <{NoThrowElementName}> element in '{methodFullName}'.");
+
+        // A method that throws only the exceptions of its preconditions documents them with <precondition> elements.
+        if (exceptionElementCount > 0)
+            return ReportError($"<{NoThrowElementName}> mixed with <exception> elements in '{methodFullName}'.");
+
+        isDeclaredNotToThrow = true;
         return true;
     }
 
@@ -417,7 +449,7 @@ public sealed partial class Converter
             return ReportError($"More than one <inheritdoc> element in '{methodFullName}'.");
 
         if (explicitElementCount > 0)
-            return ReportError($"<inheritdoc> mixed with <param>, <exception>, <precondition> or <postcondition> elements in '{methodFullName}'.");
+            return ReportError($"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{methodFullName}'.");
 
         // An empty <inheritdoc/> does not name the inherited method: the code that uses the contract finds it.
         if (inheritDocList[0].Attribute(CrefAttributeName) is not XAttribute CrefAttribute)
@@ -473,6 +505,7 @@ public sealed partial class Converter
     private const string ExceptionElementName = "exception";
     private const string PreconditionElementName = "precondition";
     private const string PostconditionElementName = "postcondition";
+    private const string NoThrowElementName = "nothrow";
     private const string InheritDocElementName = "inheritdoc";
     private const string NameAttributeName = "name";
     private const string CrefAttributeName = "cref";

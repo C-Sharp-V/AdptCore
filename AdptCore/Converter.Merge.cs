@@ -15,11 +15,16 @@ public sealed partial class Converter
     private bool MergeMethod(ConversionState state, MethodLocation location, DocumentedMethod documented)
     {
         MethodContract Method = state.FindMethod(location, out NamespaceContract Namespace, out TypeContract Type);
+
+        // The library never writes exceptions: they were written by hand, and contradict the documentation.
+        if (documented.IsDeclaredNotToThrow && !Method.Exceptions.IsEmpty)
+            return ReportError($"<{NoThrowElementName}> element in '{location.TypeFullName}.{location.Signature}' contradicts the exceptions of its method contract.");
+
         bool IsExisting = Type.Methods.Any(p => p.Signature == location.Signature);
         MethodContract Merged = MergeContract(Method, documented);
 
-        // A method contract is not created for a method whose documentation produces no condition.
-        if (!IsExisting && Merged.InheritDoc is null && Merged.Preconditions.IsEmpty && Merged.Postconditions.IsEmpty)
+        // A method contract is not created for a method whose documentation produces no condition and does not declare that it does not throw.
+        if (!IsExisting && Merged.InheritDoc is null && Merged.Preconditions.IsEmpty && Merged.Postconditions.IsEmpty && !Merged.NoThrow)
             return true;
 
         state.ReplaceOrAdd(Namespace, Type, Merged);
@@ -38,7 +43,12 @@ public sealed partial class Converter
                 InheritDoc = null,
                 Preconditions = MergePreconditions(method.Preconditions, documented),
                 Postconditions = MergePostconditions(method.Postconditions, documented.DeclaredPostconditions),
+                NoThrow = MergeNoThrow(method.NoThrow, documented),
             };
+
+    // NoThrow does not record whether it was written by hand: the documentation clears it only when it states that the method throws.
+    private static bool MergeNoThrow(bool existing, DocumentedMethod documented)
+        => documented.IsDeclaredNotToThrow || (existing && !documented.IsDeclaredToThrow);
 
     private ImmutableArray<Precondition> MergePreconditions(ImmutableArray<Precondition> existing, DocumentedMethod documented)
     {
