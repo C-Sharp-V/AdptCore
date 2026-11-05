@@ -31,7 +31,7 @@ All classes are grouped in the `CSharpV.Adpt.Core` namespace.
 
 ### Versioning
 
-This is the specification of version 5.0 of the core library. It references:
+This is the specification of version 5.1 of the core library. It references:
 + Version 3.0 of the [data model][data-model-spec].
 + Version 4.0 of the [data model extensions][data-model-extensions-spec].
 
@@ -83,6 +83,8 @@ Version 5.0 adds support for properties and indexers, whose contracts are writte
 + The `PrintStatsAsync` method sends a new message, the number of properties (see the [Printing Stats](#printing-stats) section).
 
 A documentation file without such elements, and without `P:` members, is converted to the same method contracts as by version 4.2.
+
+Version 5.1 skips the methods and properties whose declaring type is not documented, and the marker types of extension blocks declared in a static class that is not documented, with a warning, instead of reporting an error (see the [Undocumented Declaring Types](#undocumented-declaring-types) section). The other members of the documentation file are converted. The code contract of an undocumented type is kept, with the contracts of its skipped members. It requires no new version of the data model or of the data model extensions. A documentation file or a code contract that is accepted by version 5.0 is still accepted, and converted with the same result.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -137,7 +139,7 @@ A `PatternList` object is immutable: a client creates it once, and can use it in
 ### Message Callback
 
 This callback is called by the library to send messages to clients when one of the `Converter` methods is executed. The callback is a `Func<LogLevel, string, CancellationToken, Task>` delegate, and the library awaits the task it returns before it continues:
-+ `LogLevel`: the message log level, an enum of type `Microsoft.Extensions.Logging.LogLevel`. If the library reports an error its value is `LogLevel.Error`. When sending messages that are not errors it represents the level of attention the client should take when receiving the message. The implementation uses `LogLevel.Information`, and `LogLevel.Warning` when it skips a method or a property whose signature is not supported, but can send messages with `LogLevel.Debug` to indicate a conversion step is starting or is successful.
++ `LogLevel`: the message log level, an enum of type `Microsoft.Extensions.Logging.LogLevel`. If the library reports an error its value is `LogLevel.Error`. When sending messages that are not errors it represents the level of attention the client should take when receiving the message. The implementation uses `LogLevel.Information`, and `LogLevel.Warning` when it skips a method or a property whose signature is not supported or whose declaring type is not documented, or the marker type of an extension block declared in a static class that is not documented, but can send messages with `LogLevel.Debug` to indicate a conversion step is starting or is successful.
 + `string`: the message content.
 + `CancellationToken`: the cancellation token passed to the method that makes the call.
 
@@ -445,7 +447,7 @@ Fields and events, with an `F:` or `E:` prefix, are therefore not checked, even 
 
 If the first character is `T` the member is a type.
 
-If the attribute content is the name of a marker type, as defined in the [Extension Blocks](#extension-blocks) section, the member is processed as specified in that section, and the rest of this section does not apply. Otherwise, the current grouping type name and the current receiver name are reset to the empty string, and the member is processed as follows.
+If the attribute content is the name of a marker type, as defined in the [Extension Blocks](#extension-blocks) section, the member is processed as specified in that section, and the rest of this section does not apply. If it is the name of a marker type of an undocumented static class, the member is skipped as specified in the [Undocumented Declaring Types](#undocumented-declaring-types) section, and the rest of this section does not apply either. Otherwise, the current grouping type name and the current receiver name are reset to the empty string, and the member is processed as follows.
 + The type full name is then the attribute content, and we know it is not empty.
 + The type full name must follow the format specified in [the data model specification][data-model-spec], *Declaring Type Signature* section, using the `TryParseDeclaringTypeSignature` method from the data model extensions. Having a type full name that does not meet this format is an error.
 + A namespace and type can be extracted from a valid value. They are then saved in the documented type table, with the type full name as the key. If the key already exists, its values are replaced. The values are:
@@ -483,7 +485,7 @@ With the namespace name and type name extracted, if the namespace is a key in th
 
 If the first character is `M` the member is a method.
 + The method full name is then the attribute content, and we know it is not empty.
-+ The declaring type is the key of the documented type table that, followed by a dot, begins the method full name. If several keys do, the declaring type is the longest one: the others are the full names of types that contain it. Finding no such key is an error.
++ The declaring type is the key of the documented type table that, followed by a dot, begins the method full name. If several keys do, the declaring type is the longest one: the others are the full names of types that contain it. If no key does, the declaring type is not documented: the method is skipped as specified in the [Undocumented Declaring Types](#undocumented-declaring-types) section, and the rest of this section does not apply.
 + The namespace name, type name and type parameter count associated with the declaring type in the documented type table become the current namespace name, the current type name and the type parameter count. The declaring type becomes the current type full name.
 + The method signature is then the substring of the content after the current type full name with the dot discarded.
 + If the method signature begins with `<G>$`, the member is a skeleton member, processed as specified in the [Extension Blocks](#extension-blocks) section, and the rest of this section does not apply.
@@ -500,7 +502,7 @@ Note that the declaring type is searched in the documented type table, rather th
 <member name="M:Ns.Outer`1.C">
 ```
 
-Note that the rules on the declaring type reject files where a type is not documented before its methods. This is expected, only fully documented types are supported. When the type that is not documented is nested in a documented type, the method signature that remains after the documented type contains a dot, is not supported, and the method is skipped as specified below.
+Note that the rules on the declaring type skip the methods of a type that is not documented before them. When the type that is not documented is nested in a documented type, the declaring type is the documented type that contains it: the method signature that remains after it contains a dot, is not supported, and the method is skipped as specified below, with the message for an unsupported signature.
 
 Also note that the documentation file does not tell an operator or a finalizer from an ordinary method with the same name (`op_Addition`, `Finalize`). The library does not try to: such members are processed as ordinary methods.
 
@@ -657,6 +659,35 @@ Since the method signature written in the code contract, and used to search the 
 
 Note that the normalization does not handle C# keywords. A form such as `IEnumerable<string>` is normalized to `IEnumerable{string}`, where `string` is read as the name of a type parameter, since the data model does not check those names. For example, in an explicit implementation name, `System#Numerics#IBinaryInteger<nint>` becomes `System#Numerics#IBinaryInteger{nint}`, and `nint` is kept as is. The reference packs are not known to use C# keywords in these names.
 
+### Undocumented Declaring Types
+
+The C# compiler writes a `<member>` element only for a type or member that has a documentation comment, and a member can have one while the type that declares it does not. The documentation files of the .NET reference packs contain many such members, and their documentation cannot be expected to be completed. The library does not convert these members, but skips them with a warning, and the other members of the file are converted.
+
+A method or a property has an undocumented declaring type when no key of the documented type table, followed by a dot, begins its full name, as specified in the [Method Parsing](#method-parsing) and [Property Parsing](#property-parsing) sections. Such a member is skipped:
++ A message is sent to the client with `LogLevel.Warning` and the following content verbatim: `Undocumented declaring type in '<method>', the method is skipped.` for a method, or `Undocumented declaring type in '<property>', the property is skipped.` for a property, where `<method>` or `<property>` is replaced with the method or property full name, as read from the `name` attribute.
++ The child elements of the `<member>` element are not checked.
++ The [Valid Method Parsing](#valid-method-parsing) or [Valid Property Parsing](#valid-property-parsing) section does not apply, except for the undocumented tables, as specified below: the `MethodCount` or `PropertyCount` field is not incremented, and nothing is added to the code contract.
++ The conversion continues with the next member.
+
+This check is made before the others. In particular, a method or property whose full name contains `<G>$`, such as a skeleton member or an extension property of an extension block declared in a static class that is not documented, is skipped the same way, and so is an implementation method of such a block, since its declaring type is that static class.
+
+The contract of a skipped member, and the type contract that contains it, are kept unchanged in the code contract. Since the declaring type is not documented, the library does not know where its full name ends in the full name of the member, and searches the undocumented type table instead. A type of this table matches if its type full name, formed from the namespace name and the type name, followed by a dot, begins the full name of the member. If several types match, the longest type full name is used. If a type matches:
++ The type name is removed from the list of its namespace in the undocumented type table: its type contract is not removed when [closing up](#closing-up).
++ The member signature is the substring of the full name of the member after the type full name, with the dot discarded, normalized as specified in the [Explicit Implementation Names](#explicit-implementation-names) section. With the namespace name, the type name and the member signature, we check if the member exists in the list of methods in the undocumented method table, for a method, or in the list of properties in the undocumented property table, for a property. If it exists the member is removed from the list: its contract is not removed when closing up.
+
+If no type matches, the code contract has no contract for the declaring type, and the undocumented tables are not changed. The member signature is not checked: one that is not supported cannot be found in the undocumented tables, since the code contract is checked for validity with the same rules.
+
+As a consequence:
++ The contract of a skipped member is kept as a whole, including the conditions generated by a previous conversion, when the type was documented, and not only those written by hand. This is how the contract of a member whose signature is not supported is kept too.
++ A member of the type contract that no longer appears in the documentation file is still removed when closing up, as is a type contract none of whose members appear in the documentation file.
++ A member written in the documentation file before its type is skipped. The C# compiler writes a type before its members.
+
+The marker type of an extension block declared in a static class that is not documented is skipped as well. The name of a marker type of an undocumented static class is a non-empty string that is not a key of the documented type table, followed by a dot, a grouping type name, a dot and a marker type name, as defined in the [Names](#names) section. When the attribute content of a type member is such a name:
++ A message is sent to the client with `LogLevel.Warning` and the following content verbatim: `Undocumented declaring type in '<type>', the marker type is skipped.` where `<type>` is replaced with the attribute content.
++ The child elements of the `<member>` element are not checked.
++ The current grouping type name and the current receiver name are reset to the empty string.
++ The documented type table and the undocumented type table are not changed, and nothing is added to the code contract.
+
 ### Valid Method Parsing
 
 If a `<member>` element is a valid method, then according to the rules of the preceding section:
@@ -734,7 +765,7 @@ We then loop to consider the next member.
 
 If the first character is `P` the member is a property or an indexer. In the rest of this document, "property" includes indexers.
 + The property full name is the attribute content, and we know it is not empty.
-+ The declaring type, the current namespace name, the current type name, the type parameter count and the current type full name are obtained as for a method, as specified in the [Method Parsing](#method-parsing) section. Finding no declaring type is an error.
++ The declaring type, the current namespace name, the current type name, the type parameter count and the current type full name are obtained as for a method, as specified in the [Method Parsing](#method-parsing) section. If there is no declaring type, the property is skipped as specified in the [Undocumented Declaring Types](#undocumented-declaring-types) section, and the rest of this section does not apply.
 + The property signature is then the substring of the content after the current type full name with the dot discarded.
 + If the property signature begins with `<G>$`, the member is an extension property. It is ignored: its child elements are not checked, and the rest of this section does not apply (see the [Extension Property Accessors](#extension-property-accessors) section).
 + The property signature is normalized, as specified in the [Explicit Implementation Names](#explicit-implementation-names) section. In the rest of this document, the property signature is the normalized one.
@@ -931,7 +962,7 @@ The name of a marker type is a key of the documented type table, followed by a d
 
 The name of an extension member is the current type full name, followed by a dot, a grouping type name, a dot and a method signature. The method signature must follow the format specified in [the data model specification][data-model-spec], *Method Signature* section, and is checked with `TryParseMethodSignature` with the grouping arity as the count of generic type parameters for the enclosing type. This method signature is called the skeleton signature.
 
-Only the format of the compiler of the .NET 10 SDK is supported. A type name that contains `<G>$` but is not the name of a marker type is rejected as specified in the [Type Parsing](#type-parsing) section, and is therefore an error.
+Only the format of the compiler of the .NET 10 SDK is supported. A type name that contains `<G>$` but is neither the name of a marker type nor the name of a marker type of an undocumented static class (see the [Undocumented Declaring Types](#undocumented-declaring-types) section) is rejected as specified in the [Type Parsing](#type-parsing) section, and is therefore an error.
 
 #### Pending Method Table
 
@@ -1017,7 +1048,7 @@ The undocumented method table is enumerated:
 
 The undocumented property table is enumerated in the same way, and each `PropertyContract` found is removed from the `Properties` list.
 
-After these removal operations any namespace, type, method or property no longer documented should have been removed from the code contract. Types that are documented, but no longer contain any documented methods or properties are not removed, though now the `Methods` and `Properties` collections are empty for them.
+After these removal operations any namespace, type, method or property no longer documented should have been removed from the code contract. Types that are documented, but no longer contain any documented methods or properties are not removed, though now the `Methods` and `Properties` collections are empty for them. A type that is not documented, but has a member that was skipped as specified in the [Undocumented Declaring Types](#undocumented-declaring-types) section, is not removed either, and neither is the contract of that member.
 
 The updated code contract is then serialized to JSON format, using the serializer from the `System.Text.Json` namespace and options from the `JsonOptions` member of `ConverterOptions`. The serialized result is written in the `CodeContractOutputStream` stream, then the stream's position is reset to 0. Given the requirements on the output stream, any exception thrown can only be due to an invalid `JsonOptions`, a client error, and is not caught.
 

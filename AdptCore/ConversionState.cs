@@ -135,12 +135,37 @@ internal sealed class ConversionState
     public bool TryFindDeclaringType(string memberFullName, out string typeFullName)
     {
         // The other keys that match are the full names of the types that contain the declaring type.
-        typeFullName = DocumentedTypeTable.Keys.Where(p => memberFullName.Length > p.Length &&
-                                                           memberFullName[p.Length] == '.' &&
-                                                           memberFullName.StartsWith(p, StringComparison.Ordinal))
-                                               .MaxBy(p => p.Length) ?? string.Empty;
+        typeFullName = DocumentedTypeTable.Keys.Where(p => IsTypeOf(p, memberFullName)).MaxBy(p => p.Length) ?? string.Empty;
 
         return typeFullName.Length > 0;
+    }
+
+    /// <summary>
+    /// Finds the type of the undocumented type table with the longest full name that, followed by a dot, begins the full name of a member whose declaring type is not documented,
+    /// and removes it from the table, so that its type contract is kept.
+    /// </summary>
+    /// <param name="memberFullName">The member full name.</param>
+    /// <param name="location">The location of the member upon return, with the signature as written after the type full name, or <see cref="MemberLocation.Empty"/> if no type is found.</param>
+    /// <returns><see langword="true"/> if a type is found; otherwise, <see langword="false"/>.</returns>
+    public bool TryKeepUndocumentedType(string memberFullName, out MemberLocation location)
+    {
+        location = MemberLocation.Empty;
+
+        foreach ((string NamespaceName, List<string> TypeNameList) in UndocumentedTypeTable)
+            foreach (string TypeName in TypeNameList)
+            {
+                string TypeFullName = $"{NamespaceName}.{TypeName}";
+
+                if (IsTypeOf(TypeFullName, memberFullName) && TypeFullName.Length > location.TypeFullName.Length)
+                    location = new() { Namespace = NamespaceName, TypeName = TypeName, TypeFullName = TypeFullName };
+            }
+
+        if (location.TypeFullName.Length == 0)
+            return false;
+
+        _ = UndocumentedTypeTable[location.Namespace].Remove(location.TypeName);
+        location = location with { Signature = memberFullName[(location.TypeFullName.Length + 1)..] };
+        return true;
     }
 
     /// <summary>
@@ -183,14 +208,28 @@ internal sealed class ConversionState
     /// </summary>
     /// <param name="signature">The method signature.</param>
     public void SetMethodDocumented(string signature)
-        => SetDocumented(UndocumentedMethodTable, signature);
+        => SetDocumented(UndocumentedMethodTable, CurrentNamespace, CurrentTypeName, signature);
 
     /// <summary>
     /// Removes a property of the current type from the undocumented property table.
     /// </summary>
     /// <param name="signature">The property signature.</param>
     public void SetPropertyDocumented(string signature)
-        => SetDocumented(UndocumentedPropertyTable, signature);
+        => SetDocumented(UndocumentedPropertyTable, CurrentNamespace, CurrentTypeName, signature);
+
+    /// <summary>
+    /// Removes a method from the undocumented method table.
+    /// </summary>
+    /// <param name="location">The location of the method.</param>
+    public void SetMethodDocumented(MemberLocation location)
+        => SetDocumented(UndocumentedMethodTable, location.Namespace, location.TypeName, location.Signature);
+
+    /// <summary>
+    /// Removes a property from the undocumented property table.
+    /// </summary>
+    /// <param name="location">The location of the property.</param>
+    public void SetPropertyDocumented(MemberLocation location)
+        => SetDocumented(UndocumentedPropertyTable, location.Namespace, location.TypeName, location.Signature);
 
     /// <summary>
     /// Finds the contract of a method, or creates a default one.
@@ -295,12 +334,17 @@ internal sealed class ConversionState
         UndocumentedPropertyTable[NamespaceName] = PropertyTable;
     }
 
-    private void SetDocumented(TypeAndMemberDictionary undocumentedTable, string signature)
+    private static bool IsTypeOf(string typeFullName, string memberFullName)
+        => memberFullName.Length > typeFullName.Length &&
+           memberFullName[typeFullName.Length] == '.' &&
+           memberFullName.StartsWith(typeFullName, StringComparison.Ordinal);
+
+    private static void SetDocumented(TypeAndMemberDictionary undocumentedTable, string namespaceName, string typeName, string signature)
     {
-        if (undocumentedTable.TryGetValue(CurrentNamespace, out MemberDictionary? MemberTable) &&
-            MemberTable.TryGetValue(CurrentTypeName, out List<FullMemberName>? MemberList))
+        if (undocumentedTable.TryGetValue(namespaceName, out MemberDictionary? MemberTable) &&
+            MemberTable.TryGetValue(typeName, out List<FullMemberName>? MemberList))
         {
-            _ = MemberList.Remove(new FullMemberName(CurrentNamespace, CurrentTypeName, signature));
+            _ = MemberList.Remove(new FullMemberName(namespaceName, typeName, signature));
         }
     }
 

@@ -754,8 +754,8 @@ internal sealed class ExtensionBlockTests
     [TestCase($"{TypeFullName}.<X>$AB12.{Marker}")]
     [TestCase($"{TypeFullName}..{Marker}")]
     [TestCase($"{TypeFullName}.{Grouping}.<X>$M1")]
-    [TestCase($"Ns.Other.{Grouping}.{Marker}")]
-    [TestCase($"Ns.{Grouping}.{Marker}")]
+    [TestCase($".{Grouping}.{Marker}")]
+    [TestCase($"Ns.Other.{Grouping}.{Marker}.Inner")]
     public async Task TestInvalidMarkerName(string fullName)
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, MarkerMember(fullName, Param(ReceiverName)));
@@ -765,14 +765,18 @@ internal sealed class ExtensionBlockTests
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported type name '{fullName}'."]));
     }
 
-    [Test]
-    public async Task TestMarkerWithoutType()
+    [TestCase($"Ns.Other.{Grouping}.{Marker}")]
+    [TestCase($"Ns.{Grouping}.{Marker}")]
+    [TestCase($"{TypeFullName}.Inner.{GenericGrouping}.{OtherMarker}")]
+    public async Task TestMarkerWithoutType(string fullName)
     {
-        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), ReceiverMarker);
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, MarkerMember(fullName, Param(ReceiverName), Param(CountName)));
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Unsupported type name '{MarkerFullName}'."]));
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.Empty);
+        Assert.That(Conversion.Recorder.WarningList, Is.EqualTo([$"Undocumented declaring type in '{fullName}', the marker type is skipped."]));
     }
 
     [Test]

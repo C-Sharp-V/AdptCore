@@ -14,10 +14,12 @@ internal sealed class MethodParsingTests
     public async Task TestMethodWithoutType()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.BarMethod);
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Method '{SampleMembers.MethodFullName}' does not belong to a documented type."]));
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.WarningList, Is.EqualTo([$"Undocumented declaring type in '{SampleMembers.MethodFullName}', the method is skipped."]));
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.Empty);
     }
 
     [TestCase("Ns.Other.Bar")]
@@ -25,11 +27,14 @@ internal sealed class MethodParsingTests
     [TestCase("Ns.Foo")]
     public async Task TestMethodOfOtherType(string fullName)
     {
-        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, MethodMember(fullName));
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, MethodMember(fullName, Param("@text"), InheritDocTag("N:Ns")));
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Method '{fullName}' does not belong to a documented type."]));
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.ErrorList, Is.Empty);
+        Assert.That(Conversion.Recorder.WarningList, Is.EqualTo([$"Undocumented declaring type in '{fullName}', the method is skipped."]));
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.Empty);
     }
 
     [TestCase("Ns.Foo.")]

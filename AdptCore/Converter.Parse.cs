@@ -152,6 +152,9 @@ public sealed partial class Converter
             return ParseMarker(state, typeFullName, GroupingName, member);
         }
 
+        if (IsUndocumentedMarkerName(typeFullName))
+            return SkipUndocumentedMarker(state, typeFullName);
+
         if (!StringFormatHelper.TryParseDeclaringTypeSignature(typeFullName, out (string NamespaceQualifiedName, ImmutableArray<TypeSegment> Segments, int GenericParameterCount) Parts))
             return ReportError($"Unsupported type name '{typeFullName}'.");
 
@@ -163,11 +166,10 @@ public sealed partial class Converter
 
     private bool ParseMethod(ConversionState state, string methodFullName, XElement member)
     {
-        if (!TryGetMemberSignature(state, methodFullName, "Method", out string WrittenSignature))
-        {
-            Debug.Assert(WrittenSignature.Length == 0, "In case of error, the signature is empty.");
-            return false;
-        }
+        if (!state.TrySetCurrentType(methodFullName))
+            return SkipUndocumentedMember(state, methodFullName, isProperty: false);
+
+        string WrittenSignature = GetWrittenSignature(state, methodFullName);
 
         if (WrittenSignature.StartsWith(GroupingPrefix, StringComparison.Ordinal))
             return ParseSkeleton(state, methodFullName, member);
@@ -206,8 +208,10 @@ public sealed partial class Converter
 
     private bool ParseProperty(ConversionState state, string propertyFullName, XElement member)
     {
-        if (!TryGetMemberSignature(state, propertyFullName, "Property", out string WrittenSignature))
-            return false;
+        if (!state.TrySetCurrentType(propertyFullName))
+            return SkipUndocumentedMember(state, propertyFullName, isProperty: true);
+
+        string WrittenSignature = GetWrittenSignature(state, propertyFullName);
 
         // Extension properties are not supported: their accessors are ignored as well.
         if (WrittenSignature.StartsWith(GroupingPrefix, StringComparison.Ordinal))
@@ -231,16 +235,28 @@ public sealed partial class Converter
         return MergeProperty(state, state.GetCurrentLocation(Signature), Property);
     }
 
+    // The current type is the declaring type of the member.
     // A nested type and its members are written between the members of the type that contains it, so the declaring type is not always the last type read.
-    private bool TryGetMemberSignature(ConversionState state, string memberFullName, string memberKind, out string signature)
+    private static string GetWrittenSignature(ConversionState state, string memberFullName)
+        => memberFullName[(state.CurrentTypeFullName.Length + 1)..];
+
+    // The documentation files of the .NET reference packs document many members of types that are not documented: the other members are still converted.
+    // The member may have a contract in a type contract that the previous conversion obtained when the type was documented: both are kept.
+    private bool SkipUndocumentedMember(ConversionState state, string memberFullName, bool isProperty)
     {
-        signature = string.Empty;
+        if (state.TryKeepUndocumentedType(memberFullName, out MemberLocation Location))
+        {
+            MemberLocation Normalized = Location with { Signature = NormalizeExplicitImplementationName(Location.Signature) };
 
-        if (!state.TrySetCurrentType(memberFullName))
-            return ReportError($"{memberKind} '{memberFullName}' does not belong to a documented type.");
+            if (isProperty)
+                state.SetPropertyDocumented(Normalized);
+            else
+                state.SetMethodDocumented(Normalized);
+        }
 
-        signature = memberFullName[(state.CurrentTypeFullName.Length + 1)..];
-        return true;
+        string MemberKind = isProperty ? "property" : "method";
+
+        return QueueMessage(LogLevel.Warning, $"Undocumented declaring type in '{memberFullName}', the {MemberKind} is skipped.");
     }
 
     // The reference packs separate the type arguments of an implemented interface with '@', or put them in angle brackets, where the compiler writes ',' and curly brackets.

@@ -116,8 +116,9 @@ internal sealed class PropertyParsingTests
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(IsSuccess, Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Property '{FullName}' does not belong to a documented type."]));
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.WarningList, Is.EqualTo([$"Undocumented declaring type in '{FullName}', the property is skipped."]));
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.Empty);
     }
 
     [TestCase("Ns.Foo.")]

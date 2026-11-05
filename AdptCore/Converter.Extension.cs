@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Linq;
 using System.Xml.Linq;
 using CSharpV.Models;
+using Microsoft.Extensions.Logging;
 
 /// <content>
 /// Contains the parsing of extension blocks.
@@ -26,6 +27,23 @@ public sealed partial class Converter
 
         state.SetCurrentMarker(groupingName, ReceiverName);
         return true;
+    }
+
+    // The static class is not documented, so its skeleton members and implementation methods are skipped as well.
+    private bool SkipUndocumentedMarker(ConversionState state, string markerFullName)
+    {
+        state.SetCurrentMarker(groupingName: string.Empty, receiverName: string.Empty);
+
+        return QueueMessage(LogLevel.Warning, $"Undocumented declaring type in '{markerFullName}', the marker type is skipped.");
+    }
+
+    // Grouping type names and marker type names contain no dot, so the static class is what precedes the last grouping type name.
+    // The caller has checked that the name is not that of a marker type of a documented type: the static class is not documented.
+    private static bool IsUndocumentedMarkerName(string name)
+    {
+        int ClassLength = name.LastIndexOf($"{NameSeparator}{GroupingPrefix}", StringComparison.Ordinal);
+
+        return ClassLength > 0 && TryParseMarkerName(name[..ClassLength], name, out _);
     }
 
     private bool ParseSkeleton(ConversionState state, string methodFullName, XElement member)
