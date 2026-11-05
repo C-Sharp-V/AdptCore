@@ -133,7 +133,7 @@ internal sealed class ExtensionBlockTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
-        Assert.That(Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Preconditions.Select(p => p.Condition), Is.EqualTo(["@class is not null"]));
+        Assert.That(Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Contract.Preconditions.Select(p => p.Condition), Is.EqualTo(["@class is not null"]));
     }
 
     [Test]
@@ -150,7 +150,7 @@ internal sealed class ExtensionBlockTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
-        Assert.That(Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Preconditions.Select(p => p.Condition), Is.EqualTo(["true"]));
+        Assert.That(Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Contract.Preconditions.Select(p => p.Condition), Is.EqualTo(["true"]));
     }
 
     [Test]
@@ -381,7 +381,7 @@ internal sealed class ExtensionBlockTests
     [Test]
     public async Task TestAlteredMethodMessage()
     {
-        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMembers = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, RepeatSkeleton);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -399,6 +399,7 @@ internal sealed class ExtensionBlockTests
         string[] Expected =
         [
             "Number of methods: 1.",
+            "Number of properties: 0.",
             "Number of patterns converted: 2.",
             "Number of patterns not converted: 0.",
             "Number of methods for which at least one pattern was converted: 1.",
@@ -421,7 +422,7 @@ internal sealed class ExtensionBlockTests
     public async Task TestSkeletonEmptyInheritDoc()
     {
         string Skeleton = SkeletonMember(RepeatSkeletonName, "<inheritdoc/>");
-        AssemblyContract Expected = EContract(ContractBuilder.InheritedMethod(RepeatSignature, FullMethodName.Empty));
+        AssemblyContract Expected = EContract(ContractBuilder.InheritedMethod(RepeatSignature, FullMemberName.Empty));
 
         using TestConversion Conversion = TestConversion.Create(EContract(RepeatContract), EType, RepeatImplementation, ReceiverMarker, Skeleton);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -435,7 +436,7 @@ internal sealed class ExtensionBlockTests
     public async Task TestSkeletonInheritDoc()
     {
         string Skeleton = SkeletonMember(RepeatSkeletonName, InheritDocTag("M:Ns.IBase.Bar(System.String)"));
-        AssemblyContract Expected = EContract(ContractBuilder.InheritedMethod(RepeatSignature, new FullMethodName("Ns", "IBase", "Bar(System.String)")));
+        AssemblyContract Expected = EContract(ContractBuilder.InheritedMethod(RepeatSignature, new FullMemberName("Ns", "IBase", "Bar(System.String)")));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -510,6 +511,7 @@ internal sealed class ExtensionBlockTests
         string[] Expected =
         [
             "Number of methods: 1.",
+            "Number of properties: 0.",
             "Number of patterns converted: 0.",
             "Number of patterns not converted: 0.",
             "Number of methods for which at least one pattern was converted: 0.",
@@ -554,7 +556,7 @@ internal sealed class ExtensionBlockTests
     [Test]
     public async Task TestExplicitSkeletonReplacesInheritDoc()
     {
-        AssemblyContract Contract = EContract(ContractBuilder.InheritedMethod(RepeatSignature, FullMethodName.Empty));
+        AssemblyContract Contract = EContract(ContractBuilder.InheritedMethod(RepeatSignature, FullMemberName.Empty));
         AssemblyContract Expected = EContract(RepeatContract);
 
         using TestConversion Conversion = TestConversion.Create(Contract, EType, RepeatImplementation, ReceiverMarker, RepeatSkeleton);
@@ -596,10 +598,10 @@ internal sealed class ExtensionBlockTests
                                          PostconditionTag(ResultCondition, ResultDescription));
         MethodContract Repeat = new(RepeatSignature,
                                     InheritDoc: null,
-                                    [CountPrecondition, ContractBuilder.DeclaredPrecondition(ReceiverCondition, nameof(ArgumentException), ReceiverDescription)],
-                                    [ContractBuilder.DeclaredPostcondition(ResultCondition, ResultDescription)],
-                                    Exceptions: [],
-                                    NoThrow: false);
+                                    new MemberContract([CountPrecondition, ContractBuilder.DeclaredPrecondition(ReceiverCondition, nameof(ArgumentException), ReceiverDescription)],
+                                                       [ContractBuilder.DeclaredPostcondition(ResultCondition, ResultDescription)],
+                                                       Exceptions: [],
+                                                       NoThrow: false));
         AssemblyContract Expected = EContract(Repeat);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
@@ -915,6 +917,6 @@ internal sealed class ExtensionBlockTests
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), EType, implementation, marker, Skeleton);
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
 
-        return [.. Conversion.ReadOutput().Namespaces.SelectMany(p => p.Types).SelectMany(p => p.Methods).SelectMany(p => p.Preconditions).Select(p => p.Condition)];
+        return [.. Conversion.ReadOutput().Namespaces.SelectMany(p => p.Types).SelectMany(p => p.Methods).SelectMany(p => p.Contract.Preconditions).Select(p => p.Condition)];
     }
 }

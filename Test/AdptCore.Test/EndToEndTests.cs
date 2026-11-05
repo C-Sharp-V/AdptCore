@@ -100,7 +100,7 @@ internal sealed class EndToEndTests
 
         using TestConversion Second = TestConversion.FromStreams(TestDataLoader.Load(TestDataLoader.RealisticDocumentation),
                                                                  ContractBuilder.ToStream(FirstOutput),
-                                                                 new ConverterOptions { Patterns = SamplePatterns.Known, Version = Version, DisplayAlteredMethods = true });
+                                                                 new ConverterOptions { Patterns = SamplePatterns.Known, Version = Version, DisplayAlteredMembers = true });
         bool IsSuccess = await Second.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
@@ -115,6 +115,7 @@ internal sealed class EndToEndTests
         string[] Expected =
         [
             "Number of methods: 17.",
+            "Number of properties: 1.",
             "Number of patterns converted: 16.",
             "Number of patterns not converted: 1.",
             "Number of methods for which at least one pattern was converted: 12.",
@@ -154,5 +155,5 @@ internal sealed class EndToEndTests
     private static TestConversion CreateRealistic()
         => TestConversion.FromStreams(TestDataLoader.Load(TestDataLoader.RealisticDocumentation),
                                       TestDataLoader.Load(TestDataLoader.RealisticContract),
-                                      new ConverterOptions { Patterns = SamplePatterns.Known, Version = Version, DisplayAlteredMethods = true });
+                                      new ConverterOptions { Patterns = SamplePatterns.Known, Version = Version, DisplayAlteredMembers = true });
 }

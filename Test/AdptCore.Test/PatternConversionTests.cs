@@ -207,7 +207,7 @@ internal sealed class PatternConversionTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
-        Assert.That(Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Preconditions.Select(p => p.Condition), Is.EqualTo(["true"]));
+        Assert.That(Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Contract.Preconditions.Select(p => p.Condition), Is.EqualTo(["true"]));
     }
 
     [TestCaseSource(nameof(KeywordList))]
@@ -230,7 +230,7 @@ internal sealed class PatternConversionTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsSuccess, Is.True);
-        Assert.That(Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Preconditions.Select(p => p.Condition), Is.EqualTo([condition]));
+        Assert.That(Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Contract.Preconditions.Select(p => p.Condition), Is.EqualTo([condition]));
     }
 
     [Test]
@@ -353,7 +353,7 @@ internal sealed class PatternConversionTests
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
 
-        return Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Preconditions;
+        return Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Contract.Preconditions;
     }
 
     private static async Task<IEnumerable<string>> ConvertBarConditionsAsync(string description)
@@ -361,6 +361,6 @@ internal sealed class PatternConversionTests
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.TextMethod("Bar", description));
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
 
-        return [.. Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Preconditions.Select(p => p.Condition)];
+        return [.. Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Contract.Preconditions.Select(p => p.Condition)];
     }
 }

@@ -20,13 +20,25 @@ internal static class ContractBuilder
         => new(name, types);
 
     public static TypeContract Type(string signature, params ImmutableArray<MethodContract> methods)
-        => new(signature, methods);
+        => new(signature, methods, []);
+
+    public static TypeContract TypeWithProperties(string signature, params ImmutableArray<PropertyContract> properties)
+        => new(signature, [], properties);
 
     public static MethodContract Method(string signature, params ImmutableArray<Precondition> preconditions)
-        => new(signature, InheritDoc: null, preconditions, Postconditions: [], Exceptions: [], NoThrow: false);
+        => new(signature, InheritDoc: null, Contract(preconditions));
 
-    public static MethodContract InheritedMethod(string signature, FullMethodName inheritDoc)
-        => new(signature, inheritDoc, Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: false);
+    public static MethodContract Method(string signature, MemberContract contract)
+        => new(signature, InheritDoc: null, contract);
+
+    public static MethodContract InheritedMethod(string signature, FullMemberName inheritDoc)
+        => new(signature, inheritDoc, MemberContract.Empty);
+
+    public static MemberContract Contract(params ImmutableArray<Precondition> preconditions)
+        => new(preconditions, Postconditions: [], Exceptions: [], NoThrow: false);
+
+    public static PropertyContract Property(string signature, MemberContract? getterContract, MemberContract? setterContract)
+        => new(signature, InheritDoc: null, getterContract, setterContract);
 
     // The precondition the library infers from an <exception> element.
     public static Precondition Precondition(string condition, string exceptionTypeName, string description)

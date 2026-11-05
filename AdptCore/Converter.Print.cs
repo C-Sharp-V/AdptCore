@@ -47,6 +47,7 @@ public sealed partial class Converter
         int NonConvertedPatternCount = EncounteredPatternTable.Values.Sum() - ConvertedPatternCount;
 
         await PrintStatAsync("Number of methods", MethodCount, cancellationToken).ConfigureAwait(false);
+        await PrintStatAsync("Number of properties", PropertyCount, cancellationToken).ConfigureAwait(false);
         await PrintStatAsync("Number of patterns converted", ConvertedPatternCount, cancellationToken).ConfigureAwait(false);
         await PrintStatAsync("Number of patterns not converted", NonConvertedPatternCount, cancellationToken).ConfigureAwait(false);
         await PrintStatAsync("Number of methods for which at least one pattern was converted", ConvertedMethodCount, cancellationToken).ConfigureAwait(false);

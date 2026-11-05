@@ -36,7 +36,7 @@ internal sealed class ExtensionEndToEndTests
             ContractBuilder.Method("CopyTo(System.String,System.Char[],System.Int32)",
                                    NotNull("buffer", BufferNull),
                                    ContractBuilder.Precondition("offset >= 0 && offset <= buffer.Length", nameof(ArgumentOutOfRangeException), OffsetOutOfRange)),
-            ContractBuilder.InheritedMethod("Padded(System.String)", new FullMethodName(Namespace, TypeName, PadSignature)),
+            ContractBuilder.InheritedMethod("Padded(System.String)", new FullMemberName(Namespace, TypeName, PadSignature)),
             ContractBuilder.Method("AddMany``2(System.Collections.Generic.List{``0},``1,System.Int32@)", NotNull("list", ListNull), NotNull("item", ItemNull)),
             ContractBuilder.Method("ParseText(System.String)", NotNull("text", TextNull)));
         AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(Namespace, Type));
@@ -80,6 +80,7 @@ internal sealed class ExtensionEndToEndTests
         string[] Expected =
         [
             "Number of methods: 7.",
+            "Number of properties: 0.",
             "Number of patterns converted: 9.",
             "Number of patterns not converted: 0.",
             "Number of methods for which at least one pattern was converted: 6.",
@@ -121,5 +122,5 @@ internal sealed class ExtensionEndToEndTests
     private static TestConversion CreateExtensions()
         => TestConversion.FromStreams(TestDataLoader.Load(TestDataLoader.ExtensionsDocumentation),
                                       ContractBuilder.ToStream(ContractBuilder.Assembly()),
-                                      new ConverterOptions { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true });
+                                      new ConverterOptions { Patterns = SamplePatterns.Known, DisplayAlteredMembers = true });
 }

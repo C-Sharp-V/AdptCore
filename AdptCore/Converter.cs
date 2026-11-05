@@ -55,6 +55,7 @@ public sealed partial class Converter : IDisposable
     private readonly Dictionary<string, int> EncounteredPatternTable = new(StringComparer.Ordinal);
     private volatile bool IsConversionDone;
     private int MethodCount;
+    private int PropertyCount;
     private int ConvertedPatternCount;
     private int ConvertedMethodCount;
     private int FullyConvertedMethodCount;

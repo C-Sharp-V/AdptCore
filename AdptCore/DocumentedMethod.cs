@@ -47,9 +47,9 @@ internal sealed record DocumentedMethod
     public bool IsDeclaredToThrow { get; init; }
 
     /// <summary>
-    /// Gets the inherited method signature, <see cref="FullMethodName.Empty"/> if the documentation is inherited from a method that is not named, or <see langword="null"/> if the documentation is explicit. The default is <see langword="null"/>.
+    /// Gets the inherited method signature, <see cref="FullMemberName.Empty"/> if the documentation is inherited from a method that is not named, or <see langword="null"/> if the documentation is explicit. The default is <see langword="null"/>.
     /// </summary>
-    public FullMethodName? InheritDoc { get; init; }
+    public FullMemberName? InheritDoc { get; init; }
 
     /// <summary>
     /// Gets the receiver name of an instance member of an extension block. The default is the empty string, for a method without receiver.

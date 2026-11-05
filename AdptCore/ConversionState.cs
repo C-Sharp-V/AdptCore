@@ -41,7 +41,12 @@ internal sealed class ConversionState
     /// <summary>
     /// Gets the undocumented method table.
     /// </summary>
-    public TypeAndMethodDictionary UndocumentedMethodTable { get; } = [];
+    public TypeAndMemberDictionary UndocumentedMethodTable { get; } = [];
+
+    /// <summary>
+    /// Gets the undocumented property table.
+    /// </summary>
+    public TypeAndMemberDictionary UndocumentedPropertyTable { get; } = [];
 
     /// <summary>
     /// Gets the documented type table.
@@ -154,7 +159,7 @@ internal sealed class ConversionState
     /// </summary>
     /// <param name="signature">The method signature.</param>
     /// <returns>The location of the method.</returns>
-    public MethodLocation GetCurrentLocation(string signature)
+    public MemberLocation GetCurrentLocation(string signature)
         => new() { Namespace = CurrentNamespace, TypeName = CurrentTypeName, TypeFullName = CurrentTypeFullName, Signature = signature };
 
     /// <summary>
@@ -178,13 +183,14 @@ internal sealed class ConversionState
     /// </summary>
     /// <param name="signature">The method signature.</param>
     public void SetMethodDocumented(string signature)
-    {
-        if (UndocumentedMethodTable.TryGetValue(CurrentNamespace, out MethodDictionary? MethodTable) &&
-            MethodTable.TryGetValue(CurrentTypeName, out List<FullMethodName>? MethodList))
-        {
-            _ = MethodList.Remove(new FullMethodName(CurrentNamespace, CurrentTypeName, signature));
-        }
-    }
+        => SetDocumented(UndocumentedMethodTable, signature);
+
+    /// <summary>
+    /// Removes a property of the current type from the undocumented property table.
+    /// </summary>
+    /// <param name="signature">The property signature.</param>
+    public void SetPropertyDocumented(string signature)
+        => SetDocumented(UndocumentedPropertyTable, signature);
 
     /// <summary>
     /// Finds the contract of a method, or creates a default one.
@@ -193,13 +199,27 @@ internal sealed class ConversionState
     /// <param name="namespaceContract">The contract of the namespace, found or created.</param>
     /// <param name="typeContract">The contract of the type, found or created.</param>
     /// <returns>The contract of the method, found or created.</returns>
-    public MethodContract FindMethod(MethodLocation location, out NamespaceContract namespaceContract, out TypeContract typeContract)
+    public MethodContract FindMethod(MemberLocation location, out NamespaceContract namespaceContract, out TypeContract typeContract)
     {
-        namespaceContract = Contract.Namespaces.FirstOrDefault(p => p.Namespace == location.Namespace) ?? new(location.Namespace, []);
-        typeContract = namespaceContract.Types.FirstOrDefault(p => p.Signature == location.TypeFullName) ?? new(location.TypeFullName, []);
+        FindType(location, out namespaceContract, out typeContract);
 
         return typeContract.Methods.FirstOrDefault(p => p.Signature == location.Signature)
-            ?? new(location.Signature, InheritDoc: null, Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: false);
+            ?? new(location.Signature, InheritDoc: null, MemberContract.Empty);
+    }
+
+    /// <summary>
+    /// Finds the contract of a property, or creates a default one, with no accessor contract.
+    /// </summary>
+    /// <param name="location">The location of the property.</param>
+    /// <param name="namespaceContract">The contract of the namespace, found or created.</param>
+    /// <param name="typeContract">The contract of the type, found or created.</param>
+    /// <returns>The contract of the property, found or created.</returns>
+    public PropertyContract FindProperty(MemberLocation location, out NamespaceContract namespaceContract, out TypeContract typeContract)
+    {
+        FindType(location, out namespaceContract, out typeContract);
+
+        return typeContract.Properties.FirstOrDefault(p => p.Signature == location.Signature)
+            ?? new(location.Signature, InheritDoc: null, GetterContract: null, SetterContract: null);
     }
 
     /// <summary>
@@ -209,12 +229,16 @@ internal sealed class ConversionState
     /// <param name="typeContract">The type contract that contains the method.</param>
     /// <param name="methodContract">The updated method contract.</param>
     public void ReplaceOrAdd(NamespaceContract namespaceContract, TypeContract typeContract, MethodContract methodContract)
-    {
-        TypeContract UpdatedType = typeContract with { Methods = ReplaceOrAdd(typeContract.Methods, p => p.Signature == methodContract.Signature, methodContract) };
-        NamespaceContract UpdatedNamespace = namespaceContract with { Types = ReplaceOrAdd(namespaceContract.Types, p => p.Signature == UpdatedType.Signature, UpdatedType) };
+        => ReplaceOrAdd(namespaceContract, typeContract with { Methods = ReplaceOrAdd(typeContract.Methods, p => p.Signature == methodContract.Signature, methodContract) });
 
-        Contract = Contract with { Namespaces = ReplaceOrAdd(Contract.Namespaces, p => p.Namespace == UpdatedNamespace.Namespace, UpdatedNamespace) };
-    }
+    /// <summary>
+    /// Replaces or adds a property contract, then its type and namespace contracts, in the code contract.
+    /// </summary>
+    /// <param name="namespaceContract">The namespace contract that contains the type.</param>
+    /// <param name="typeContract">The type contract that contains the property.</param>
+    /// <param name="propertyContract">The updated property contract.</param>
+    public void ReplaceOrAdd(NamespaceContract namespaceContract, TypeContract typeContract, PropertyContract propertyContract)
+        => ReplaceOrAdd(namespaceContract, typeContract with { Properties = ReplaceOrAdd(typeContract.Properties, p => p.Signature == propertyContract.Signature, propertyContract) });
 
     /// <summary>
     /// Removes from the code contract the types that remain in the undocumented type table, and the namespaces left empty.
@@ -231,17 +255,29 @@ internal sealed class ConversionState
     /// </summary>
     public void RemoveUndocumentedMethods()
     {
-        foreach ((string NamespaceName, MethodDictionary MethodTable) in UndocumentedMethodTable)
-            foreach ((string TypeName, List<FullMethodName> MethodList) in MethodTable)
-                foreach (FullMethodName Method in MethodList)
-                    RemoveMethod(NamespaceName, $"{NamespaceName}.{TypeName}", Method.Signature);
+        foreach ((string NamespaceName, MemberDictionary MethodTable) in UndocumentedMethodTable)
+            foreach ((string TypeName, List<FullMemberName> MethodList) in MethodTable)
+                foreach (FullMemberName Method in MethodList)
+                    RemoveMember(NamespaceName, $"{NamespaceName}.{TypeName}", p => p with { Methods = p.Methods.RemoveAt(IndexOf(p.Methods, q => q.Signature == Method.Signature)) });
+    }
+
+    /// <summary>
+    /// Removes from the code contract the properties that remain in the undocumented property table.
+    /// </summary>
+    public void RemoveUndocumentedProperties()
+    {
+        foreach ((string NamespaceName, MemberDictionary PropertyTable) in UndocumentedPropertyTable)
+            foreach ((string TypeName, List<FullMemberName> PropertyList) in PropertyTable)
+                foreach (FullMemberName Property in PropertyList)
+                    RemoveMember(NamespaceName, $"{NamespaceName}.{TypeName}", p => p with { Properties = p.Properties.RemoveAt(IndexOf(p.Properties, q => q.Signature == Property.Signature)) });
     }
 
     private void AddUndocumentedNamespace(NamespaceContract namespaceContract)
     {
         string NamespaceName = namespaceContract.Namespace;
         List<string> TypeNameList = [];
-        MethodDictionary MethodTable = [];
+        MemberDictionary MethodTable = [];
+        MemberDictionary PropertyTable = [];
 
         foreach (TypeContract Type in namespaceContract.Types)
         {
@@ -249,12 +285,36 @@ internal sealed class ConversionState
             {
                 string TypeName = StringFormatHelper.ToTypeName(Parts.Segments.AsSpan());
                 TypeNameList.Add(TypeName);
-                MethodTable[TypeName] = [.. Type.Methods.Select(p => new FullMethodName(NamespaceName, TypeName, p.Signature))];
+                MethodTable[TypeName] = [.. Type.Methods.Select(p => new FullMemberName(NamespaceName, TypeName, p.Signature))];
+                PropertyTable[TypeName] = [.. Type.Properties.Select(p => new FullMemberName(NamespaceName, TypeName, p.Signature))];
             }
         }
 
         UndocumentedTypeTable[NamespaceName] = TypeNameList;
         UndocumentedMethodTable[NamespaceName] = MethodTable;
+        UndocumentedPropertyTable[NamespaceName] = PropertyTable;
+    }
+
+    private void SetDocumented(TypeAndMemberDictionary undocumentedTable, string signature)
+    {
+        if (undocumentedTable.TryGetValue(CurrentNamespace, out MemberDictionary? MemberTable) &&
+            MemberTable.TryGetValue(CurrentTypeName, out List<FullMemberName>? MemberList))
+        {
+            _ = MemberList.Remove(new FullMemberName(CurrentNamespace, CurrentTypeName, signature));
+        }
+    }
+
+    private void FindType(MemberLocation location, out NamespaceContract namespaceContract, out TypeContract typeContract)
+    {
+        namespaceContract = Contract.Namespaces.FirstOrDefault(p => p.Namespace == location.Namespace) ?? new(location.Namespace, []);
+        typeContract = namespaceContract.Types.FirstOrDefault(p => p.Signature == location.TypeFullName) ?? new(location.TypeFullName, [], []);
+    }
+
+    private void ReplaceOrAdd(NamespaceContract namespaceContract, TypeContract updatedType)
+    {
+        NamespaceContract UpdatedNamespace = namespaceContract with { Types = ReplaceOrAdd(namespaceContract.Types, p => p.Signature == updatedType.Signature, updatedType) };
+
+        Contract = Contract with { Namespaces = ReplaceOrAdd(Contract.Namespaces, p => p.Namespace == UpdatedNamespace.Namespace, UpdatedNamespace) };
     }
 
     // The type and its namespace always exist: parsing only replaces or adds types and namespaces, and each type is listed once.
@@ -273,8 +333,8 @@ internal sealed class ConversionState
         };
     }
 
-    // The namespace or the type may have been removed with the undocumented types, but a remaining type still has the method.
-    private void RemoveMethod(string namespaceName, string typeFullName, string signature)
+    // The namespace or the type may have been removed with the undocumented types, but a remaining type still has the member.
+    private void RemoveMember(string namespaceName, string typeFullName, Func<TypeContract, TypeContract> removeFromType)
     {
         int NamespaceIndex = IndexOf(Contract.Namespaces, p => p.Namespace == namespaceName);
 
@@ -287,9 +347,7 @@ internal sealed class ConversionState
         if (TypeIndex < 0)
             return;
 
-        TypeContract Type = Namespace.Types[TypeIndex];
-        int MethodIndex = IndexOf(Type.Methods, p => p.Signature == signature);
-        TypeContract UpdatedType = Type with { Methods = Type.Methods.RemoveAt(MethodIndex) };
+        TypeContract UpdatedType = removeFromType(Namespace.Types[TypeIndex]);
         NamespaceContract UpdatedNamespace = Namespace with { Types = Namespace.Types.SetItem(TypeIndex, UpdatedType) };
 
         Contract = Contract with { Namespaces = Contract.Namespaces.SetItem(NamespaceIndex, UpdatedNamespace) };

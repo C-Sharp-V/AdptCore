@@ -183,8 +183,8 @@ internal sealed class PreconditionMergeTests
     {
         Postcondition Post = ContractBuilder.ManualPostcondition("result is not null", "Post.");
         FullTypeName Thrown = new("System", nameof(InvalidOperationException));
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, Preconditions: [], [Post], [Thrown], NoThrow: false);
-        AssemblyContract Expected = SampleMembers.FooContract(Existing with { Preconditions = [SampleMembers.NullPrecondition] });
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], [Post], [Thrown], NoThrow: false));
+        AssemblyContract Expected = SampleMembers.FooContract(Existing with { Contract = Existing.Contract with { Preconditions = [SampleMembers.NullPrecondition] } });
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(Existing), SampleMembers.FooType, SampleMembers.BarMethod);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -197,8 +197,8 @@ internal sealed class PreconditionMergeTests
     [Test]
     public async Task TestNoThrowKept()
     {
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: true);
-        AssemblyContract Expected = SampleMembers.FooContract(Existing with { Preconditions = [SampleMembers.NullPrecondition] });
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: true));
+        AssemblyContract Expected = SampleMembers.FooContract(Existing with { Contract = Existing.Contract with { Preconditions = [SampleMembers.NullPrecondition] } });
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(Existing), SampleMembers.FooType, SampleMembers.BarMethod);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -229,6 +229,7 @@ internal sealed class PreconditionMergeTests
         string[] Expected =
         [
             "Number of methods: 2.",
+            "Number of properties: 0.",
             "Number of patterns converted: 1.",
             "Number of patterns not converted: 0.",
             "Number of methods for which at least one pattern was converted: 1.",
@@ -260,6 +261,6 @@ internal sealed class PreconditionMergeTests
         using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType, method);
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
 
-        return Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Preconditions;
+        return Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Contract.Preconditions;
     }
 }

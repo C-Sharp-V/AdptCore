@@ -33,7 +33,7 @@ internal sealed class InheritDocTests
         const string InheritedSignature = "Bar(System.String[0:,0:][],System.Int32@,System.Byte*)";
 
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag($"M:Ns.IBase.{InheritedSignature}"));
-        MethodContract Inherited = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMethodName("Ns", "IBase", InheritedSignature));
+        MethodContract Inherited = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMemberName("Ns", "IBase", InheritedSignature));
         AssemblyContract Expected = SampleMembers.FooContract(Inherited);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
@@ -63,7 +63,7 @@ internal sealed class InheritDocTests
     {
         Postcondition Post = ContractBuilder.ManualPostcondition("text.Length > 0", "Post.");
         FullTypeName Thrown = new("System", nameof(InvalidOperationException));
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, [SampleMembers.NullPrecondition], [Post], [Thrown], NoThrow: false);
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract([SampleMembers.NullPrecondition], [Post], [Thrown], NoThrow: false));
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(BaseCref));
         AssemblyContract Expected = SampleMembers.FooContract(InheritedBar());
 
@@ -78,7 +78,7 @@ internal sealed class InheritDocTests
     [Test]
     public async Task TestInheritDocResetsNoThrow()
     {
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: true);
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: true));
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(BaseCref));
         AssemblyContract Expected = SampleMembers.FooContract(InheritedBar());
 
@@ -93,7 +93,7 @@ internal sealed class InheritDocTests
     [Test]
     public async Task TestInheritDocReplacesOtherInheritDoc()
     {
-        MethodContract Existing = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMethodName("Ns", "IOther", SampleMembers.MethodSignature));
+        MethodContract Existing = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMemberName("Ns", "IOther", SampleMembers.MethodSignature));
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(BaseCref));
         AssemblyContract Expected = SampleMembers.FooContract(InheritedBar());
 
@@ -176,7 +176,7 @@ internal sealed class InheritDocTests
     {
         Postcondition Post = ContractBuilder.ManualPostcondition("text.Length > 0", "Post.");
         FullTypeName Thrown = new("System", nameof(InvalidOperationException));
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, [SampleMembers.NullPrecondition], [Post], [Thrown], NoThrow: false);
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract([SampleMembers.NullPrecondition], [Post], [Thrown], NoThrow: false));
         string Method = MethodMember(SampleMembers.MethodFullName, EmptyInheritDocTag);
         AssemblyContract Expected = SampleMembers.FooContract(EmptyInheritedBar());
 
@@ -191,7 +191,7 @@ internal sealed class InheritDocTests
     [Test]
     public async Task TestEmptyInheritDocResetsNoThrow()
     {
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: true);
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: true));
         string Method = MethodMember(SampleMembers.MethodFullName, EmptyInheritDocTag);
         AssemblyContract Expected = SampleMembers.FooContract(EmptyInheritedBar());
 
@@ -250,7 +250,7 @@ internal sealed class InheritDocTests
     [Test]
     public async Task TestPartlyEmptyInheritDocInContract()
     {
-        MethodContract Existing = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMethodName(string.Empty, "IBase", SampleMembers.MethodSignature));
+        MethodContract Existing = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMemberName(string.Empty, "IBase", SampleMembers.MethodSignature));
         string Method = MethodMember(SampleMembers.MethodFullName, EmptyInheritDocTag);
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(Existing), SampleMembers.FooType, Method);
@@ -385,7 +385,7 @@ internal sealed class InheritDocTests
         Precondition HandMade = ContractBuilder.ManualPrecondition("text.Length > 0", nameof(ArgumentException), "Hand made.");
         Postcondition Post = ContractBuilder.ManualPostcondition("Result is not null", "Post.");
         FullTypeName Thrown = new("System", nameof(InvalidOperationException));
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, [SampleMembers.NullPrecondition, HandMade], [Post], [Thrown], NoThrow: false);
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract([SampleMembers.NullPrecondition, HandMade], [Post], [Thrown], NoThrow: false));
         AssemblyContract Contract = SampleMembers.FooContract(Existing);
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(PropertyCref));
 
@@ -452,8 +452,8 @@ internal sealed class InheritDocTests
     }
 
     private static MethodContract InheritedBar()
-        => ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMethodName("Ns", "IBase", SampleMembers.MethodSignature));
+        => ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMemberName("Ns", "IBase", SampleMembers.MethodSignature));
 
     private static MethodContract EmptyInheritedBar()
-        => ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, FullMethodName.Empty);
+        => ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, FullMemberName.Empty);
 }

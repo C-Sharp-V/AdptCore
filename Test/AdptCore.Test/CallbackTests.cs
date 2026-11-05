@@ -11,7 +11,7 @@ internal sealed class CallbackTests
     [Test]
     public async Task TestThrowingCallbackFailsConversion()
     {
-        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMembers = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
         Conversion.Recorder.IsThrowing = true;
@@ -25,7 +25,7 @@ internal sealed class CallbackTests
     [Test]
     public async Task TestFaultingCallbackFailsConversion()
     {
-        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMembers = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
         Conversion.Recorder.IsThrowing = true;
@@ -68,7 +68,7 @@ internal sealed class CallbackTests
     [Test]
     public async Task TestOutOfMemoryInCallback()
     {
-        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMembers = true };
 
         using MemoryStream Documentation = DocumentationBuilder.CreateStream(SampleMembers.FooType, SampleMembers.BarMethod);
         using MemoryStream Contract = ContractBuilder.ToStream(ContractBuilder.Assembly());

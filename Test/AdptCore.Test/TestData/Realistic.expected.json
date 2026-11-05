@@ -12,183 +12,203 @@
                         {
                             "Signature": "Copy(System.String,System.Int32,System.Int32)",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "old condition",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"buffer\" /> is <see langword=\"null\" />.",
-                                    "Source": "Manual"
-                                },
-                                {
-                                    "Condition": "buffer is not null",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"buffer\" /> is <see langword=\"null\" />.",
-                                    "Source": "Inferred"
-                                },
-                                {
-                                    "Condition": "offset >= 0 && count >= 0",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentOutOfRangeException" },
-                                    "Description": "<paramref name=\"offset\" /> or <paramref name=\"count\" /> is negative.",
-                                    "Source": "Inferred"
-                                },
-                                {
-                                    "Condition": "buffer.Length > 0",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentException" },
-                                    "Description": "Hand made.",
-                                    "Source": "Manual"
-                                },
-                                {
-                                    "Condition": "offset + count <= buffer.Length",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentException" },
-                                    "Description": "The sum of <paramref name=\"offset\" /> and <paramref name=\"count\" /> is larger than the <paramref name=\"buffer\" /> length.",
-                                    "Source": "Inferred"
-                                }
-                            ],
-                            "Postconditions": [
-                                { "Condition": "Text.Length >= 0", "Description": "", "Source": "Manual" }
-                            ],
-                            "Exceptions": [
-                                { "Namespace": "System", "TypeName": "InvalidOperationException" }
-                            ],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "old condition",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"buffer\" /> is <see langword=\"null\" />.",
+                                        "Source": "Manual"
+                                    },
+                                    {
+                                        "Condition": "buffer is not null",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"buffer\" /> is <see langword=\"null\" />.",
+                                        "Source": "Inferred"
+                                    },
+                                    {
+                                        "Condition": "offset >= 0 && count >= 0",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentOutOfRangeException" },
+                                        "Description": "<paramref name=\"offset\" /> or <paramref name=\"count\" /> is negative.",
+                                        "Source": "Inferred"
+                                    },
+                                    {
+                                        "Condition": "buffer.Length > 0",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentException" },
+                                        "Description": "Hand made.",
+                                        "Source": "Manual"
+                                    },
+                                    {
+                                        "Condition": "offset + count <= buffer.Length",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentException" },
+                                        "Description": "The sum of <paramref name=\"offset\" /> and <paramref name=\"count\" /> is larger than the <paramref name=\"buffer\" /> length.",
+                                        "Source": "Inferred"
+                                    }
+                                ],
+                                "Postconditions": [
+                                    { "Condition": "Text.Length >= 0", "Description": "", "Source": "Manual" }
+                                ],
+                                "Exceptions": [
+                                    { "Namespace": "System", "TypeName": "InvalidOperationException" }
+                                ],
+                                "NoThrow": false
+                            }
                         },
                         {
                             "Signature": "Rename(System.String)",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "value.Length > 0",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentException" },
-                                    "Description": "Hand made.",
-                                    "Source": "Manual"
-                                }
-                            ],
-                            "Postconditions": [],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "value.Length > 0",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentException" },
+                                        "Description": "Hand made.",
+                                        "Source": "Manual"
+                                    }
+                                ],
+                                "Postconditions": [],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         },
                         {
                             "Signature": "Close",
                             "InheritDoc": null,
-                            "Preconditions": [],
-                            "Postconditions": [],
-                            "Exceptions": [
-                                { "Namespace": "System", "TypeName": "InvalidOperationException" }
-                            ],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [],
+                                "Postconditions": [],
+                                "Exceptions": [
+                                    { "Namespace": "System", "TypeName": "InvalidOperationException" }
+                                ],
+                                "NoThrow": false
+                            }
                         },
                         {
                             "Signature": "#ctor(System.String)",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "text is not null",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"text\" /> is <see langword=\"null\" />.",
-                                    "Source": "Inferred"
-                                }
-                            ],
-                            "Postconditions": [],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "text is not null",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"text\" /> is <see langword=\"null\" />.",
+                                        "Source": "Inferred"
+                                    }
+                                ],
+                                "Postconditions": [],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         },
                         {
                             "Signature": "SetClass(System.String)",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "@class is not null",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"class\" /> is <see langword=\"null\" />.",
-                                    "Source": "Inferred"
-                                }
-                            ],
-                            "Postconditions": [],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "@class is not null",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"class\" /> is <see langword=\"null\" />.",
+                                        "Source": "Inferred"
+                                    }
+                                ],
+                                "Postconditions": [],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         },
                         {
                             "Signature": "Insert(System.Int32,System.String)",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "value is not null",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"value\" /> is <see langword=\"null\" />.",
-                                    "Source": "Inferred"
-                                },
-                                {
-                                    "Condition": "position >= 0 && position <= Text.Length",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentOutOfRangeException" },
-                                    "Description": "<paramref name=\"position\" /> is within the text.",
-                                    "Source": "Declared"
-                                }
-                            ],
-                            "Postconditions": [
-                                { "Condition": "Text is not null", "Description": "Hand made.", "Source": "Manual" },
-                                { "Condition": "Text.Length == Old(Text.Length) + value.Length", "Description": "The text grows by the inserted length.", "Source": "Declared" }
-                            ],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "value is not null",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"value\" /> is <see langword=\"null\" />.",
+                                        "Source": "Inferred"
+                                    },
+                                    {
+                                        "Condition": "position >= 0 && position <= Text.Length",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentOutOfRangeException" },
+                                        "Description": "<paramref name=\"position\" /> is within the text.",
+                                        "Source": "Declared"
+                                    }
+                                ],
+                                "Postconditions": [
+                                    { "Condition": "Text is not null", "Description": "Hand made.", "Source": "Manual" },
+                                    { "Condition": "Text.Length == Old(Text.Length) + value.Length", "Description": "The text grows by the inserted length.", "Source": "Declared" }
+                                ],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         },
                         {
                             "Signature": "op_Addition(Sample.Text.TextBuffer,Sample.Text.TextBuffer)",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "left is not null",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"left\" /> is <see langword=\"null\" />.",
-                                    "Source": "Inferred"
-                                },
-                                {
-                                    "Condition": "right is not null",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"right\" /> is <see langword=\"null\" />.",
-                                    "Source": "Inferred"
-                                }
-                            ],
-                            "Postconditions": [],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "left is not null",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"left\" /> is <see langword=\"null\" />.",
+                                        "Source": "Inferred"
+                                    },
+                                    {
+                                        "Condition": "right is not null",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"right\" /> is <see langword=\"null\" />.",
+                                        "Source": "Inferred"
+                                    }
+                                ],
+                                "Postconditions": [],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         },
                         {
                             "Signature": "op_Implicit(Sample.Text.TextBuffer)~System.String",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "buffer is not null",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"buffer\" /> is <see langword=\"null\" />.",
-                                    "Source": "Inferred"
-                                }
-                            ],
-                            "Postconditions": [],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "buffer is not null",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"buffer\" /> is <see langword=\"null\" />.",
+                                        "Source": "Inferred"
+                                    }
+                                ],
+                                "Postconditions": [],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         },
                         {
                             "Signature": "System#IDisposable#Dispose",
                             "InheritDoc": { "Namespace": "", "TypeName": "", "Signature": "" },
-                            "Preconditions": [],
-                            "Postconditions": [],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [],
+                                "Postconditions": [],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         },
                         {
                             "Signature": "System#IComparable{Sample#Text#TextBuffer}#CompareTo(Sample.Text.TextBuffer)",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "other is not null",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"other\" /> is <see langword=\"null\" />.",
-                                    "Source": "Inferred"
-                                }
-                            ],
-                            "Postconditions": [],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "other is not null",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"other\" /> is <see langword=\"null\" />.",
+                                        "Source": "Inferred"
+                                    }
+                                ],
+                                "Postconditions": [],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         }
                     ]
                 },
@@ -198,10 +218,12 @@
                         {
                             "Signature": "Read(System.Int32)",
                             "InheritDoc": { "Namespace": "Sample.Text", "TypeName": "IReader", "Signature": "Read(System.Int32)" },
-                            "Preconditions": [],
-                            "Postconditions": [],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [],
+                                "Postconditions": [],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         }
                     ]
                 },
@@ -211,19 +233,21 @@
                         {
                             "Signature": "Set(`0,`1)",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "key is not null",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"key\" /> is <see langword=\"null\" />.",
-                                    "Source": "Inferred"
-                                }
-                            ],
-                            "Postconditions": [
-                                { "Condition": "Key == key", "Description": "The key is set.", "Source": "Declared" }
-                            ],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "key is not null",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"key\" /> is <see langword=\"null\" />.",
+                                        "Source": "Inferred"
+                                    }
+                                ],
+                                "Postconditions": [
+                                    { "Condition": "Key == key", "Description": "The key is set.", "Source": "Declared" }
+                                ],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         }
                     ]
                 },
@@ -233,38 +257,42 @@
                         {
                             "Signature": "GetOrAdd``1(`0,System.Func{`0,``0})",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "key is not null",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"key\" /> is <see langword=\"null\" />.",
-                                    "Source": "Inferred"
-                                },
-                                {
-                                    "Condition": "factory is not null",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"factory\" /> is <see langword=\"null\" />.",
-                                    "Source": "Inferred"
-                                }
-                            ],
-                            "Postconditions": [],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "key is not null",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"key\" /> is <see langword=\"null\" />.",
+                                        "Source": "Inferred"
+                                    },
+                                    {
+                                        "Condition": "factory is not null",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"factory\" /> is <see langword=\"null\" />.",
+                                        "Source": "Inferred"
+                                    }
+                                ],
+                                "Postconditions": [],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         },
                         {
                             "Signature": "Remove(Sample.Text.Cache{`0}.Entry{System.String})",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "entry is not null",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
-                                    "Description": "<paramref name=\"entry\" /> is <see langword=\"null\" />.",
-                                    "Source": "Inferred"
-                                }
-                            ],
-                            "Postconditions": [],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "entry is not null",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                                        "Description": "<paramref name=\"entry\" /> is <see langword=\"null\" />.",
+                                        "Source": "Inferred"
+                                    }
+                                ],
+                                "Postconditions": [],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         }
                     ]
                 },
@@ -274,17 +302,19 @@
                         {
                             "Signature": "Read(System.Int32)",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "count > 0",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentOutOfRangeException" },
-                                    "Description": "<paramref name=\"count\" /> is negative or zero.",
-                                    "Source": "Inferred"
-                                }
-                            ],
-                            "Postconditions": [],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "count > 0",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentOutOfRangeException" },
+                                        "Description": "<paramref name=\"count\" /> is negative or zero.",
+                                        "Source": "Inferred"
+                                    }
+                                ],
+                                "Postconditions": [],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         }
                     ]
                 }
@@ -303,17 +333,19 @@
                         {
                             "Signature": "Reset(System.Int32)",
                             "InheritDoc": null,
-                            "Preconditions": [
-                                {
-                                    "Condition": "position > 0",
-                                    "Exception": { "Namespace": "System", "TypeName": "ArgumentOutOfRangeException" },
-                                    "Description": "<paramref name=\"position\" /> is negative or zero.",
-                                    "Source": "Inferred"
-                                }
-                            ],
-                            "Postconditions": [],
-                            "Exceptions": [],
-                            "NoThrow": false
+                            "Contract": {
+                                "Preconditions": [
+                                    {
+                                        "Condition": "position > 0",
+                                        "Exception": { "Namespace": "System", "TypeName": "ArgumentOutOfRangeException" },
+                                        "Description": "<paramref name=\"position\" /> is negative or zero.",
+                                        "Source": "Inferred"
+                                    }
+                                ],
+                                "Postconditions": [],
+                                "Exceptions": [],
+                                "NoThrow": false
+                            }
                         }
                     ]
                 }

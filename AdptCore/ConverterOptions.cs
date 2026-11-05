@@ -13,7 +13,7 @@ public sealed class ConverterOptions
 {
     #region Init
     /// <summary>
-    /// Gets the options with an empty version, no display of altered methods, default JSON options, no known pattern, and the culture that is current when this instance is created.
+    /// Gets the options with an empty version, no display of altered members, default JSON options, no known pattern, and the culture that is current when this instance is created.
     /// </summary>
     public static ConverterOptions Empty { get; } = new();
     #endregion
@@ -26,9 +26,9 @@ public sealed class ConverterOptions
     public string Version { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = string.Empty;
 
     /// <summary>
-    /// Gets a value indicating whether a message is sent to the client for each altered method. The default is <see langword="false"/>.
+    /// Gets a value indicating whether a message is sent to the client for each altered method or property. The default is <see langword="false"/>.
     /// </summary>
-    public bool DisplayAlteredMethods { get; init; }
+    public bool DisplayAlteredMembers { get; init; }
 
     /// <summary>
     /// Gets the options used to deserialize and serialize the code contract, or <see langword="null"/> to use default options. The default is <see langword="null"/>.

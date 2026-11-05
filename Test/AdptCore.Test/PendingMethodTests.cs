@@ -12,7 +12,7 @@ internal sealed class PendingMethodTests
         PendingMethod Pending = new();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Pending.Location, Is.EqualTo(MethodLocation.Empty));
+        Assert.That(Pending.Location, Is.EqualTo(MemberLocation.Empty));
         Assert.That(Pending.ParameterCount, Is.Zero);
     }
 }

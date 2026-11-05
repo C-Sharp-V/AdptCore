@@ -138,6 +138,7 @@ public sealed partial class Converter
         {
             'T' => ParseType(state, Content, member),
             'M' => ParseMethod(state, Content, member),
+            'P' => ParseProperty(state, Content, member),
             _ => true,
         };
     }
@@ -162,7 +163,7 @@ public sealed partial class Converter
 
     private bool ParseMethod(ConversionState state, string methodFullName, XElement member)
     {
-        if (!TryGetMethodSignature(state, methodFullName, out string WrittenSignature))
+        if (!TryGetMemberSignature(state, methodFullName, "Method", out string WrittenSignature))
         {
             Debug.Assert(WrittenSignature.Length == 0, "In case of error, the signature is empty.");
             return false;
@@ -177,6 +178,10 @@ public sealed partial class Converter
         if (!TryParseSignature(Signature, state.TypeParameterCount, out int ParameterCount))
             return QueueMessage(LogLevel.Warning, $"Unsupported method signature in '{methodFullName}', the method is skipped.");
 
+        // Operators and finalizers cannot be told from ordinary methods in the documentation file, but static constructors can.
+        if (Signature == StaticConstructorSignature && HasConditionElement(member))
+            return ReportError($"Contract elements are not supported in static constructor '{methodFullName}'.");
+
         if (!TryParseMethodContent(methodFullName, member, state.CurrentTypeFullName, isExtensionCrefAllowed: true, out DocumentedMethod Method))
             return false;
 
@@ -190,7 +195,7 @@ public sealed partial class Converter
             return true;
 
         MethodCount++;
-        MethodLocation Location = state.GetCurrentLocation(Signature);
+        MemberLocation Location = state.GetCurrentLocation(Signature);
 
         if (Method.ExtensionMemberName.Length == 0)
             return MergeMethod(state, Location, Method);
@@ -199,15 +204,42 @@ public sealed partial class Converter
         return true;
     }
 
+    private bool ParseProperty(ConversionState state, string propertyFullName, XElement member)
+    {
+        if (!TryGetMemberSignature(state, propertyFullName, "Property", out string WrittenSignature))
+            return false;
+
+        // Extension properties are not supported: their accessors are ignored as well.
+        if (WrittenSignature.StartsWith(GroupingPrefix, StringComparison.Ordinal))
+            return true;
+
+        string Signature = NormalizeExplicitImplementationName(WrittenSignature);
+
+        if (Signature.Length == 0 || !StringFormatHelper.TryParsePropertySignature(Signature, state.TypeParameterCount, out _))
+            return QueueMessage(LogLevel.Warning, $"Unsupported property signature in '{propertyFullName}', the property is skipped.");
+
+        if (!TryParsePropertyContent(propertyFullName, member, state.CurrentTypeFullName, out DocumentedProperty Property))
+            return false;
+
+        state.SetPropertyDocumented(Signature);
+
+        // The property may have a hand-written contract: it is kept, since the property is no longer undocumented.
+        if (Property.IsInheritedFromNonProperty)
+            return true;
+
+        PropertyCount++;
+        return MergeProperty(state, state.GetCurrentLocation(Signature), Property);
+    }
+
     // A nested type and its members are written between the members of the type that contains it, so the declaring type is not always the last type read.
-    private bool TryGetMethodSignature(ConversionState state, string methodFullName, out string signature)
+    private bool TryGetMemberSignature(ConversionState state, string memberFullName, string memberKind, out string signature)
     {
         signature = string.Empty;
 
-        if (!state.TrySetCurrentType(methodFullName))
-            return ReportError($"Method '{methodFullName}' does not belong to a documented type.");
+        if (!state.TrySetCurrentType(memberFullName))
+            return ReportError($"{memberKind} '{memberFullName}' does not belong to a documented type.");
 
-        signature = methodFullName[(state.CurrentTypeFullName.Length + 1)..];
+        signature = memberFullName[(state.CurrentTypeFullName.Length + 1)..];
         return true;
     }
 
@@ -248,33 +280,119 @@ public sealed partial class Converter
     {
         method = DocumentedMethod.Empty;
 
+        XElement[] InheritDocList = [.. member.Elements(InheritDocElementName)];
+
+        if (!TryParseContractElements(methodFullName, member, isProperty: false, out DocumentedContent Content) ||
+            !TryParseInheritDoc(methodFullName, InheritDocList, CountExplicitElements(member), typeFullName, isExtensionCrefAllowed, out DocumentedMethod Inherited))
+        {
+            return false;
+        }
+
+        // Every element of a method covers the method itself.
+        method = Inherited with
+        {
+            Parameters = Content.Parameters,
+            Exceptions = [.. Content.Exceptions.Select(p => p.Item)],
+            DeclaredPreconditions = [.. Content.DeclaredPreconditions.Select(p => p.Item)],
+            DeclaredPostconditions = [.. Content.DeclaredPostconditions.Select(p => p.Item)],
+            IsDeclaredNotToThrow = Content.NoThrowAccessors != Accessors.None,
+            IsDeclaredToThrow = Content.ThrowingAccessors != Accessors.None,
+        };
+
+        return true;
+    }
+
+    private bool TryParsePropertyContent(string propertyFullName, XElement member, string typeFullName, out DocumentedProperty property)
+    {
+        property = DocumentedProperty.Empty;
+
+        XElement[] InheritDocList = [.. member.Elements(InheritDocElementName)];
+
+        if (!TryParseContractElements(propertyFullName, member, isProperty: true, out DocumentedContent Content) ||
+            !TryParsePropertyInheritDoc(propertyFullName, InheritDocList, CountExplicitElements(member), typeFullName, out DocumentedProperty Inherited))
+        {
+            return false;
+        }
+
+        property = Inherited with { Content = Content };
+        return true;
+    }
+
+    private static int CountExplicitElements(XElement member)
+        => member.Elements().Count(p => ExplicitElementNameList.Contains(p.Name));
+
+    private static bool HasConditionElement(XElement member)
+        => member.Elements().Any(p => ConditionElementNameList.Contains(p.Name));
+
+    private bool TryParseContractElements(string memberFullName, XElement member, bool isProperty, out DocumentedContent content)
+    {
+        content = DocumentedContent.Empty;
+
         XElement[] ParamList = [.. member.Elements(ParamElementName)];
         XElement[] ExceptionElementList = [.. member.Elements(ExceptionElementName)];
         XElement[] PreconditionElementList = [.. member.Elements(PreconditionElementName)];
         XElement[] PostconditionElementList = [.. member.Elements(PostconditionElementName)];
         XElement[] NoThrowElementList = [.. member.Elements(NoThrowElementName)];
-        XElement[] InheritDocList = [.. member.Elements(InheritDocElementName)];
-        int ExplicitElementCount = ParamList.Length + ExceptionElementList.Length + PreconditionElementList.Length + PostconditionElementList.Length + NoThrowElementList.Length;
 
-        if (!TryParseParams(methodFullName, ParamList, out List<string> ParameterList) ||
-            !TryParseExceptions(methodFullName, ExceptionElementList, out List<DocumentedException> ExceptionList, out bool IsDeclaredToThrow) ||
-            !TryParsePreconditions(methodFullName, PreconditionElementList, out List<Precondition> PreconditionList) ||
-            !TryParsePostconditions(methodFullName, PostconditionElementList, out List<Postcondition> PostconditionList) ||
-            !TryParseNoThrow(methodFullName, NoThrowElementList, ExceptionElementList.Length, out bool IsDeclaredNotToThrow) ||
-            !TryParseInheritDoc(methodFullName, InheritDocList, ExplicitElementCount, typeFullName, isExtensionCrefAllowed, out DocumentedMethod Inherited))
+        // The accessor attribute is checked before the other checks of the element.
+        if (!TryParseAccessors(memberFullName, ExceptionElementList, isProperty, out List<Accessors> ExceptionAccessorList) ||
+            !TryParseAccessors(memberFullName, PreconditionElementList, isProperty, out List<Accessors> PreconditionAccessorList) ||
+            !TryParseAccessors(memberFullName, PostconditionElementList, isProperty, out List<Accessors> PostconditionAccessorList) ||
+            !TryParseAccessors(memberFullName, NoThrowElementList, isProperty, out List<Accessors> NoThrowAccessorList))
         {
             return false;
         }
 
-        method = Inherited with
+        if (!TryParseParams(memberFullName, ParamList, out List<string> ParameterList) ||
+            !TryParseExceptions(memberFullName, ExceptionElementList, ExceptionAccessorList, out List<CoveredItem<DocumentedException>> ExceptionList, out Accessors ThrowingAccessors) ||
+            !TryParsePreconditions(memberFullName, PreconditionElementList, PreconditionAccessorList, out List<CoveredItem<Precondition>> PreconditionList) ||
+            !TryParsePostconditions(memberFullName, PostconditionElementList, PostconditionAccessorList, out List<CoveredItem<Postcondition>> PostconditionList) ||
+            !TryParseNoThrow(memberFullName, isProperty, NoThrowElementList, NoThrowAccessorList, ExceptionAccessorList, out Accessors NoThrowAccessors))
+        {
+            return false;
+        }
+
+        content = new DocumentedContent
         {
             Parameters = [.. ParameterList],
             Exceptions = [.. ExceptionList],
             DeclaredPreconditions = [.. PreconditionList],
             DeclaredPostconditions = [.. PostconditionList],
-            IsDeclaredNotToThrow = IsDeclaredNotToThrow,
-            IsDeclaredToThrow = IsDeclaredToThrow,
+            NoThrowAccessors = NoThrowAccessors,
+            ThrowingAccessors = ThrowingAccessors,
         };
+
+        return true;
+    }
+
+    // An element without the attribute covers every accessor, or the method itself.
+    private bool TryParseAccessors(string memberFullName, XElement[] elementList, bool isProperty, out List<Accessors> accessorsList)
+    {
+        accessorsList = [];
+
+        foreach (XElement Element in elementList)
+        {
+            if (Element.Attribute(AccessorAttributeName) is not XAttribute Attribute)
+            {
+                accessorsList.Add(Accessors.Both);
+                continue;
+            }
+
+            if (!isProperty)
+                return ReportError($"Attribute '{AccessorAttributeName}' in '{memberFullName}' is only valid in a property.");
+
+            Accessors Covered = Attribute.Value switch
+            {
+                GetAccessorValue => Accessors.Getter,
+                SetAccessorValue => Accessors.Setter,
+                _ => Accessors.None,
+            };
+
+            if (Covered == Accessors.None)
+                return ReportError($"Invalid {AccessorAttributeName} '{Attribute.Value}' in '{memberFullName}'.");
+
+            accessorsList.Add(Covered);
+        }
 
         return true;
     }
@@ -294,82 +412,102 @@ public sealed partial class Converter
         return true;
     }
 
-    private bool TryParseExceptions(string methodFullName, XElement[] exceptionElementList, out List<DocumentedException> exceptionList, out bool isDeclaredToThrow)
+    private bool TryParseExceptions(string methodFullName,
+                                    XElement[] exceptionElementList,
+                                    List<Accessors> accessorsList,
+                                    out List<CoveredItem<DocumentedException>> exceptionList,
+                                    out Accessors throwingAccessors)
     {
         exceptionList = [];
-        isDeclaredToThrow = false;
+        throwingAccessors = Accessors.None;
 
-        foreach (XElement Exception in exceptionElementList)
+        for (int i = 0; i < exceptionElementList.Length; i++)
         {
-            if (!TryParseException(methodFullName, Exception, out DocumentedException Documented, out bool IsSupported))
+            if (!TryParseException(methodFullName, exceptionElementList[i], out DocumentedException Documented, out bool IsSupported))
             {
                 Debug.Assert(!IsSupported, "In case of error, the exception is not supported.");
                 return false;
             }
 
             if (IsSupported)
-                exceptionList.Add(Documented);
+                exceptionList.Add(new CoveredItem<DocumentedException>(Documented, accessorsList[i]));
 
             // An unresolved cref leaves the empty type, which cannot be shown to be the exception of a precondition either.
             if (!IsSupportedException(Documented.Type))
-                isDeclaredToThrow = true;
+                throwingAccessors |= accessorsList[i];
         }
 
         return true;
     }
 
-    private bool TryParseNoThrow(string methodFullName, XElement[] noThrowElementList, int exceptionElementCount, out bool isDeclaredNotToThrow)
+    // The rules are checked for each accessor of a property, considering only the elements that cover it.
+    private bool TryParseNoThrow(string memberFullName,
+                                 bool isProperty,
+                                 XElement[] noThrowElementList,
+                                 List<Accessors> accessorsList,
+                                 List<Accessors> exceptionAccessorsList,
+                                 out Accessors noThrowAccessors)
     {
-        isDeclaredNotToThrow = false;
+        noThrowAccessors = Accessors.None;
 
-        if (noThrowElementList.Length == 0)
-            return true;
+        foreach (Accessors Covered in accessorsList)
+        {
+            if ((noThrowAccessors & Covered) is not Accessors.None and Accessors Duplicate)
+                return ReportError($"More than one <{NoThrowElementName}> element{ForAccessor(isProperty, Duplicate)} in '{memberFullName}'.");
 
-        if (noThrowElementList.Length > 1)
-            return ReportError($"More than one <{NoThrowElementName}> element in '{methodFullName}'.");
+            noThrowAccessors |= Covered;
+        }
 
-        XElement NoThrow = noThrowElementList[0];
+        foreach (XElement NoThrow in noThrowElementList)
+            if (NoThrow.Attributes().Any(p => p.Name != AccessorAttributeName) || NoThrow.HasElements || NoThrow.Value.Trim().Length > 0)
+                return ReportError($"Invalid <{NoThrowElementName}> element in '{memberFullName}'.");
 
-        if (NoThrow.HasAttributes || NoThrow.HasElements || NoThrow.Value.Trim().Length > 0)
-            return ReportError($"Invalid <{NoThrowElementName}> element in '{methodFullName}'.");
+        Accessors ExceptionAccessors = exceptionAccessorsList.Aggregate(Accessors.None, (p, q) => p | q);
 
-        // A method that throws only the exceptions of its preconditions documents them with <precondition> elements.
-        if (exceptionElementCount > 0)
-            return ReportError($"<{NoThrowElementName}> mixed with <exception> elements in '{methodFullName}'.");
+        // A member that throws only the exceptions of its preconditions documents them with <precondition> elements.
+        Accessors Conflict = noThrowAccessors & ExceptionAccessors;
 
-        isDeclaredNotToThrow = true;
-        return true;
+        return Conflict == Accessors.None ||
+               ReportError($"<{NoThrowElementName}> mixed with <exception> elements{ForAccessor(isProperty, Conflict)} in '{memberFullName}'.");
     }
 
-    private bool TryParsePreconditions(string methodFullName, XElement[] preconditionElementList, out List<Precondition> preconditionList)
+    // When several accessors are concerned, the getter is named.
+    private static string ForAccessor(bool isProperty, Accessors accessors)
+        => !isProperty
+            ? string.Empty
+            : accessors.HasFlag(Accessors.Getter) ? " for the getter" : " for the setter";
+
+    private bool TryParsePreconditions(string methodFullName, XElement[] preconditionElementList, List<Accessors> accessorsList, out List<CoveredItem<Precondition>> preconditionList)
     {
         preconditionList = [];
 
-        foreach (XElement Element in preconditionElementList)
+        for (int i = 0; i < preconditionElementList.Length; i++)
         {
-            if (!TryParsePrecondition(methodFullName, Element, out Precondition Declared, out bool IsSupported))
+            if (!TryParsePrecondition(methodFullName, preconditionElementList[i], out Precondition Declared, out bool IsSupported))
             {
                 Debug.Assert(!IsSupported, "In case of error, the precondition is not supported.");
                 return false;
             }
 
             if (IsSupported)
-                preconditionList.Add(Declared);
+                preconditionList.Add(new CoveredItem<Precondition>(Declared, accessorsList[i]));
         }
 
         return true;
     }
 
-    private bool TryParsePostconditions(string methodFullName, XElement[] postconditionElementList, out List<Postcondition> postconditionList)
+    private bool TryParsePostconditions(string methodFullName, XElement[] postconditionElementList, List<Accessors> accessorsList, out List<CoveredItem<Postcondition>> postconditionList)
     {
         postconditionList = [];
 
-        foreach (XElement Element in postconditionElementList)
+        for (int i = 0; i < postconditionElementList.Length; i++)
         {
+            XElement Element = postconditionElementList[i];
+
             if (!TryParseCondition(methodFullName, Element, PostconditionElementName, out string Condition))
                 return false;
 
-            postconditionList.Add(new Postcondition(Condition, ReadContent(Element).Trim(), ConditionSource.Declared));
+            postconditionList.Add(new CoveredItem<Postcondition>(new Postcondition(Condition, ReadContent(Element).Trim(), ConditionSource.Declared), accessorsList[i]));
         }
 
         return true;
@@ -442,19 +580,16 @@ public sealed partial class Converter
     {
         inherited = DocumentedMethod.Empty;
 
-        if (inheritDocList.Length == 0)
+        if (!TryGetInheritDoc(methodFullName, inheritDocList, explicitElementCount, out XElement? InheritDoc))
+            return false;
+
+        if (InheritDoc is null)
             return true;
 
-        if (inheritDocList.Length > 1)
-            return ReportError($"More than one <inheritdoc> element in '{methodFullName}'.");
-
-        if (explicitElementCount > 0)
-            return ReportError($"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{methodFullName}'.");
-
         // An empty <inheritdoc/> does not name the inherited method: the code that uses the contract finds it.
-        if (inheritDocList[0].Attribute(CrefAttributeName) is not XAttribute CrefAttribute)
+        if (InheritDoc.Attribute(CrefAttributeName) is not XAttribute CrefAttribute)
         {
-            inherited = new DocumentedMethod { InheritDoc = FullMethodName.Empty };
+            inherited = new DocumentedMethod { InheritDoc = FullMemberName.Empty };
             return true;
         }
 
@@ -467,31 +602,89 @@ public sealed partial class Converter
                 : ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{methodFullName}'.");
         }
 
-        // A method contract cannot name a member that is not a method as the source of the documentation.
-        if (IsNonMethodCref(Cref))
+        // A method contract cannot inherit the contract of a member that is not a method, such as a property, whose contract is made of one contract per accessor.
+        if (IsOtherMemberCref(Cref, MethodPrefix))
         {
             inherited = new DocumentedMethod { IsInheritedFromNonMethod = true };
             return true;
         }
 
-        if (!Cref.StartsWith(MethodPrefix, StringComparison.Ordinal) ||
-            !StringFormatHelper.TryParseFullMethodSignature(NormalizeExplicitImplementationName(Cref[MethodPrefix.Length..]), out FullMethodName InheritedMethod))
-        {
+        if (!TryParseInheritedMember(Cref, MethodPrefix, out FullMemberName InheritedMethod))
             return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{methodFullName}'.");
-        }
 
         inherited = new DocumentedMethod { InheritDoc = InheritedMethod };
         return true;
     }
 
+    private bool TryParsePropertyInheritDoc(string propertyFullName, XElement[] inheritDocList, int explicitElementCount, string typeFullName, out DocumentedProperty inherited)
+    {
+        inherited = DocumentedProperty.Empty;
+
+        if (!TryGetInheritDoc(propertyFullName, inheritDocList, explicitElementCount, out XElement? InheritDoc))
+            return false;
+
+        if (InheritDoc is null)
+            return true;
+
+        // An empty <inheritdoc/> does not name the inherited property: the code that uses the contract finds it.
+        if (InheritDoc.Attribute(CrefAttributeName) is not XAttribute CrefAttribute)
+        {
+            inherited = new DocumentedProperty { InheritDoc = FullMemberName.Empty };
+            return true;
+        }
+
+        string Cref = CrefAttribute.Value;
+
+        // Inheriting the documentation of an extension member is only supported in a method of the same static class.
+        if (IsExtensionCref(Cref, PropertyPrefix, typeFullName) || IsExtensionCref(Cref, MethodPrefix, typeFullName))
+            return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{propertyFullName}'.");
+
+        // A property contract cannot inherit the contract of a member that is not a property, such as a method, which has a single contract.
+        if (IsOtherMemberCref(Cref, PropertyPrefix))
+        {
+            inherited = new DocumentedProperty { IsInheritedFromNonProperty = true };
+            return true;
+        }
+
+        if (!TryParseInheritedMember(Cref, PropertyPrefix, out FullMemberName InheritedProperty))
+            return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{propertyFullName}'.");
+
+        inherited = new DocumentedProperty { InheritDoc = InheritedProperty };
+        return true;
+    }
+
+    // Upon success, the element is null if the member has no <inheritdoc> element.
+    private bool TryGetInheritDoc(string memberFullName, XElement[] inheritDocList, int explicitElementCount, out XElement? inheritDoc)
+    {
+        inheritDoc = null;
+
+        if (inheritDocList.Length == 0)
+            return true;
+
+        if (inheritDocList.Length > 1)
+            return ReportError($"More than one <inheritdoc> element in '{memberFullName}'.");
+
+        if (explicitElementCount > 0)
+            return ReportError($"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{memberFullName}'.");
+
+        inheritDoc = inheritDocList[0];
+        return true;
+    }
+
+    private static bool TryParseInheritedMember(string cref, string prefix, out FullMemberName inheritedMember)
+    {
+        inheritedMember = FullMemberName.Empty;
+
+        return cref.StartsWith(prefix, StringComparison.Ordinal) &&
+               StringFormatHelper.TryParseFullMemberSignature(NormalizeExplicitImplementationName(cref[prefix.Length..]), out inheritedMember);
+    }
+
     private static string ReadContent(XElement element)
         => string.Concat(element.Nodes().Select(p => p.ToString(SaveOptions.DisableFormatting)));
 
-    private static bool IsNonMethodCref(string cref)
-        => cref.StartsWith(PropertyPrefix, StringComparison.Ordinal) ||
-           cref.StartsWith(TypePrefix, StringComparison.Ordinal) ||
-           cref.StartsWith(FieldPrefix, StringComparison.Ordinal) ||
-           cref.StartsWith(EventPrefix, StringComparison.Ordinal);
+    // A cref that names a method, a property, a type, a field or an event, other than the kind of the documented member.
+    private static bool IsOtherMemberCref(string cref, string memberPrefix)
+        => MemberPrefixList.Any(p => p != memberPrefix && cref.StartsWith(p, StringComparison.Ordinal));
 
     private static bool IsSupportedException(FullTypeName exceptionType)
         => exceptionType.Namespace == SystemNamespace &&
@@ -510,6 +703,10 @@ public sealed partial class Converter
     private const string NameAttributeName = "name";
     private const string CrefAttributeName = "cref";
     private const string ConditionAttributeName = "condition";
+    private const string AccessorAttributeName = "accessor";
+    private const string GetAccessorValue = "get";
+    private const string SetAccessorValue = "set";
+    private const string StaticConstructorSignature = "#cctor";
     private const string TypePrefix = "T:";
     private const string MethodPrefix = "M:";
     private const string PropertyPrefix = "P:";
@@ -521,5 +718,8 @@ public sealed partial class Converter
     private const string ArgumentOutOfRangeExceptionName = "ArgumentOutOfRangeException";
     private const string ArgumentExceptionName = "ArgumentException";
 
+    private static readonly string[] MemberPrefixList = [MethodPrefix, PropertyPrefix, TypePrefix, FieldPrefix, EventPrefix];
+    private static readonly XName[] ConditionElementNameList = [PreconditionElementName, PostconditionElementName, NoThrowElementName];
+    private static readonly XName[] ExplicitElementNameList = [ParamElementName, ExceptionElementName, .. ConditionElementNameList];
     private static readonly XmlReaderSettings ReaderSettings = new() { Async = true, DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
 }

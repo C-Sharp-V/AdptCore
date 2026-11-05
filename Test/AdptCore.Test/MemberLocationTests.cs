@@ -4,12 +4,12 @@ using System;
 using NUnit.Framework;
 
 [TestFixture]
-internal sealed class MethodLocationTests
+internal sealed class MemberLocationTests
 {
     [Test]
     public void TestDefaults()
     {
-        MethodLocation Location = new();
+        MemberLocation Location = new();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Location.Namespace, Is.Empty);

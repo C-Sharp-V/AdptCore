@@ -31,9 +31,9 @@ All classes are grouped in the `CSharpV.Adpt.Core` namespace.
 
 ### Versioning
 
-This is the specification of version 4.2 of the core library. It references:
-+ Version 2.0 of the [data model][data-model-spec].
-+ Version 2.0 of the [data model extensions][data-model-extensions-spec].
+This is the specification of version 5.0 of the core library. It references:
++ Version 3.0 of the [data model][data-model-spec].
++ Version 4.0 of the [data model extensions][data-model-extensions-spec].
 
 Version 1.1 adds support for the empty `<inheritdoc/>` element (see the [Method Parsing](#method-parsing) section). It requires version 1.2 of the data model extensions, in which a `MethodContract` object whose `InheritDoc` member is `FullMethodName.Empty` can be valid.
 
@@ -76,6 +76,14 @@ Version 4.1 reads the exception type of a `<precondition>` element from its `cre
 
 Version 4.2 adds the `<nothrow>` element, which declares that a method throws no exception other than those of its preconditions, and sets the `NoThrow` member of its method contract (see the [Method Parsing](#method-parsing) and [Method Contract Merge](#method-contract-merge) sections). It requires no new version of the data model or of the data model extensions. A documentation file without `<nothrow>` elements and a code contract that are accepted by version 4.1 are still accepted, and converted with the same result, except that a method contract whose `NoThrow` member is `true` gets `false` if the documentation of the method has an `<exception>` element that declares it to throw. Version 4.1 ignores `<nothrow>` elements: a method that has one, with explicit documentation, now gets a method contract whose `NoThrow` member is `true`, even if it has no condition, and a `<nothrow>` element that is invalid, that is combined with an `<inheritdoc>` or an `<exception>` element, or whose method contract has a non-empty `Exceptions` member, is now an error.
 
+Version 5.0 adds support for properties and indexers, whose contracts are written to the `Properties` member of each type contract (see the [Property Parsing](#property-parsing) and [Property Contract Merge](#property-contract-merge) sections), and for the `accessor` attribute of contract elements (see the [Accessor Attribute](#accessor-attribute) section). It requires version 3.0 of the data model and version 4.0 of the data model extensions. It breaks compatibility:
++ The code contract follows version 3.0 of the data model: the contract of a method is in its `Contract` member, and `InheritDoc` is a `FullMemberName` object. A code contract written by version 4.2 of the library or earlier is still deserialized, but the preconditions, postconditions, exceptions and `NoThrow` value of its method contracts are lost, as specified in [the data model specification][data-model-spec]. Conditions generated from the documentation are generated again, but those written by hand must be migrated before the conversion.
++ An `accessor` attribute on a `<precondition>`, `<postcondition>`, `<exception>` or `<nothrow>` element of a method, which version 4.2 ignores, is now an error, and so is a `<precondition>`, `<postcondition>` or `<nothrow>` element of a static constructor.
++ A `<nothrow>` element is checked per accessor in a property.
++ The `PrintStatsAsync` method sends a new message, the number of properties (see the [Printing Stats](#printing-stats) section).
+
+A documentation file without such elements, and without `P:` members, is converted to the same method contracts as by version 4.2.
+
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
 Future versions of the specification must update the version number as follows:
@@ -115,7 +123,7 @@ The method creates an instance of the `Converter` class, initializes it with the
 
 This class is public and only contains properties. All properties are set when an instance is created, and cannot be modified later.
 + `Version`: A string that can be the empty string.
-+ `DisplayAlteredMethods`: a boolean value.
++ `DisplayAlteredMembers`: a boolean value.
 + `JsonOptions`: an optional `System.Text.Json.JsonSerializerOptions` object. **This member can be null**.
 + `Patterns`: a `PatternList` object, described in the [Pattern Lists](#pattern-lists) section. Its default value is `PatternList.Empty`. Setting it to `null` throws `ArgumentNullException`.
 + `Culture`: a `System.Globalization.CultureInfo` object, used to format the numbers in the messages sent by `PrintPatternsAsync` and `PrintStatsAsync`. Its default value is `CultureInfo.CurrentCulture`, read when the `ConverterOptions` object is created, not when messages are formatted. Setting it to `null` throws `ArgumentNullException`.
@@ -129,7 +137,7 @@ A `PatternList` object is immutable: a client creates it once, and can use it in
 ### Message Callback
 
 This callback is called by the library to send messages to clients when one of the `Converter` methods is executed. The callback is a `Func<LogLevel, string, CancellationToken, Task>` delegate, and the library awaits the task it returns before it continues:
-+ `LogLevel`: the message log level, an enum of type `Microsoft.Extensions.Logging.LogLevel`. If the library reports an error its value is `LogLevel.Error`. When sending messages that are not errors it represents the level of attention the client should take when receiving the message. The implementation uses `LogLevel.Information`, and `LogLevel.Warning` when it skips a method whose signature is not supported, but can send messages with `LogLevel.Debug` to indicate a conversion step is starting or is successful.
++ `LogLevel`: the message log level, an enum of type `Microsoft.Extensions.Logging.LogLevel`. If the library reports an error its value is `LogLevel.Error`. When sending messages that are not errors it represents the level of attention the client should take when receiving the message. The implementation uses `LogLevel.Information`, and `LogLevel.Warning` when it skips a method or a property whose signature is not supported, but can send messages with `LogLevel.Debug` to indicate a conversion step is starting or is successful.
 + `string`: the message content.
 + `CancellationToken`: the cancellation token passed to the method that makes the call.
 
@@ -288,6 +296,7 @@ Its content is undefined until the `ConvertAsync` method returns success, and th
 The class maintains the following fields:
 + `EncounteredPatternTable`: a dictionary associating strings to a count, initially empty. The purpose of this field is to list all encountered patterns, and to increment the count if a given pattern is encountered more than once.
 + `MethodCount`: the number of methods found when enumerating `<member>` elements that are methods.
++ `PropertyCount`: the number of properties, including indexers, found when enumerating `<member>` elements that are properties.
 + `ConvertedPatternCount`: the number of patterns that were found matching a known pattern during the conversion of an `<exception>` tag to a precondition.
 + `ConvertedMethodCount`: the number of methods for which a pattern was found matching a known pattern when enumerating `<member>` elements that are methods.
 + `FullyConvertedMethodCount`: the number of methods for which all patterns were found matching a known pattern when enumerating `<member>` elements that are methods.
@@ -332,7 +341,7 @@ This section describes the execution of the `ConvertAsync` method.
 
 The documentation of this method must list the reasons for returning `false`. The reasons are:
 + The documentation input stream is valid XML (no exception is thrown while reading it) but some of its content does not match the specification in [Annex D of the C# language definition][csharp-definition-annex-d], or is not supported.
-+ A member name in the documentation input stream is not supported. The ADPT library only supports a subset of names. A method whose signature is not supported is skipped and does not cause the method to return `false`, but the name of its declaring type, and the name of a skeleton member of an extension block, must be supported.
++ A member name in the documentation input stream is not supported. The ADPT library only supports a subset of names. A method or a property whose signature is not supported is skipped and does not cause the method to return `false`, but the name of its declaring type, and the name of a skeleton member of an extension block, must be supported.
 + The code contract input stream cannot be deserialized to a valid `AssemblyContract` object.
 + The callback fails.
 
@@ -347,6 +356,7 @@ Since `ConvertAsync` could be called multiple times, `IsConverted` must be `fals
 Since a client could retry after a previous call to `ConvertAsync` that failed, after the state check all fields are reset. Specifically:
 + `EncounteredPatternTable`: `Clear` is called.
 + `MethodCount`: set to zero.
++ `PropertyCount`: set to zero.
 + `ConvertedPatternCount`: set to zero.
 + `ConvertedMethodCount`: set to zero.
 + `FullyConvertedMethodCount`: set to zero.
@@ -361,19 +371,20 @@ The code contract stream is deserialized using `System.Text.Json`, and using the
 
 If deserialization fails an error message is issued and the method exits immediately, returning `false`. All forms of failures are included, for instance exceptions due to an invalid `JsonOptions`, but not a cancellation (see the [Cancellation](#cancellation) section).
 
-The code contract is then checked for validity using the corresponding property defined in the data model extensions. If invalid, an error message is issued and the method exits immediately, returning `false`. A method contract whose `InheritDoc` member is `FullMethodName.Empty`, as produced by a previous conversion of an empty `<inheritdoc/>` element, is valid. So is a method signature, in the `Signature` member of a method contract or in its `InheritDoc` member, with parameters that are arrays, pointers, or passed by reference, or that names a member of a nested type, a static constructor, a conversion operator or an explicit implementation of an interface method.
+The code contract is then checked for validity using the corresponding property defined in the data model extensions. If invalid, an error message is issued and the method exits immediately, returning `false`. A method or property contract whose `InheritDoc` member is `FullMemberName.Empty`, as produced by a previous conversion of an empty `<inheritdoc/>` element, is valid. So is a method or property signature, in the `Signature` member of a method or property contract or in its `InheritDoc` member, with parameters that are arrays, pointers, or passed by reference, or that names a member of a nested type, a static constructor, a conversion operator or an explicit implementation of an interface member. A property contract whose `GetterContract` or `SetterContract` member is `null` is valid, but not one where both are `null`.
 
 A precondition or postcondition without a `Source` member, such as one written by version 1.3 of the library or earlier, is deserialized with `ConditionSource.Manual`, as specified in [the data model specification][data-model-spec]. One whose `Source` member is a number that is not that of a value of `ConditionSource` makes the code contract invalid.
 
-Next we create several dictionaries. These dictionaries are used to identify types and methods that are no longer documented and should be removed from the code contract.
+Next we create several dictionaries. These dictionaries are used to identify types, methods and properties that are no longer documented and should be removed from the code contract.
 
 The dictionaries are created using the following types:
-+ `MethodDictionary` maps a type name to a list of `FullMethodName`.
-+ `TypeAndMethodDictionary` maps a namespace name to a `MethodDictionary`.
++ `MemberDictionary` maps a type name to a list of `FullMemberName`.
++ `TypeAndMemberDictionary` maps a namespace name to a `MemberDictionary`.
 + `TypeDictionary` maps a namespace name to a list of type names.
 
 The dictionaries below are populated using the deserialized code contract, by enumerating all items in `Namespaces` and using their `Namespace` member as key:
-+ A `TypeAndMethodDictionary` called the undocumented method table. In this table elements can be removed from the lists of `FullMethodName`.
++ A `TypeAndMemberDictionary` called the undocumented method table, populated from the `Methods` member of each type contract. In this table elements can be removed from the lists of `FullMemberName`.
++ A `TypeAndMemberDictionary` called the undocumented property table, populated from the `Properties` member of each type contract. In this table elements can be removed from the lists of `FullMemberName`.
 + A `TypeDictionary` called the undocumented type table. In this table elements can be removed from the lists of type names.
 
 A valid `AssemblyContract` object does not allow duplicate namespace names and type names, therefore these dictionaries can always be populated without error.
@@ -426,7 +437,9 @@ Validity of `name`:
 
 Finding an invalid `name` is an error.
 
-If the first character is neither `T` nor `M` the `<member>` element is ignored. Otherwise, the substring of its value starting from position 2 is the attribute content.
+If the first character is neither `T`, `M` nor `P` the `<member>` element is ignored. Otherwise, the substring of its value starting from position 2 is the attribute content.
+
+Fields and events, with an `F:` or `E:` prefix, are therefore not checked, even if their documentation has contract elements.
 
 ### Type Parsing
 
@@ -441,6 +454,21 @@ If the attribute content is the name of a marker type, as defined in the [Extens
   * The type parameter count, `GenericParameterCount`, which is the total number of type parameters of the type and of the types that contain it. It is used later to validate method signatures.
 
 `<param>`, `<exception>`, `<precondition>`, `<postcondition>`, `<nothrow>` and `<inheritdoc>` elements are just ignored in this case.
+
+The documentation comment of a type with a primary constructor is also the documentation of that constructor, and the compiler writes it twice: for the type, and for the constructor, as a method member named `#ctor`. For example:
+
+```xml
+<member name="T:Ns.Foo">
+    <param name="count">The count.</param>
+    <precondition condition="count >= 0" cref="T:System.ArgumentOutOfRangeException">The count must not be negative.</precondition>
+</member>
+<member name="M:Ns.Foo.#ctor(System.Int32)">
+    <param name="count">The count.</param>
+    <precondition condition="count >= 0" cref="T:System.ArgumentOutOfRangeException">The count must not be negative.</precondition>
+</member>
+```
+
+The contract elements of a type are therefore not an error: those of a primary constructor are converted from the method member, and the documentation file does not tell a type with a primary constructor from one without.
 
 Note that the documentation file does not tell a containing type that has no type parameters from a namespace. The library does not try to, and follows the namespace split of [the data model specification][data-model-spec], *Type Name* section: the type name starts at the first segment that has type parameters, or is the last segment if none does. For example:
 + `T:Ns.Outer.Inner` is processed as type `Inner` in namespace `Ns.Outer`, whether `Outer` is a namespace or a type.
@@ -504,6 +532,10 @@ Note that an implementation method of an extension block (see the [Extension Blo
 
 `<param>`, `<exception>`, `<precondition>`, `<postcondition>`, `<nothrow>` and `<inheritdoc>` elements are checked for validity.
 
+An `<exception>`, `<precondition>`, `<postcondition>` or `<nothrow>` element of a method that has an `accessor` attribute is an error, whatever its value, and including an element that is otherwise ignored. This attribute is only valid in a property (see the [Accessor Attribute](#accessor-attribute) section). This check is made before the other checks of the element.
+
+If the method signature is `#cctor`, a `<precondition>`, `<postcondition>` or `<nothrow>` element is an error: contract elements are not supported on static constructors. `<exception>` elements are allowed. The library does not check other members on which the contract elements are not supported, such as operators and finalizers, since the documentation file does not tell them from ordinary methods.
+
 Validity of `<param>`:
 + This element must contain a `name` attribute with value a string.
 + The string must be a valid identifier according to [the data model specification][data-model-spec] (example: `foo`, `_Foo1234`, but not `@foo`).
@@ -550,13 +582,13 @@ If the `cref` string begins with `!:`, the `<precondition>` element is ignored, 
 Validity of `<postcondition>`:
 + This element must contain a `condition` attribute with value a string. This value, trimmed, must not be the empty string.
 
-Finding an invalid `<precondition>` or `<postcondition>` is an error. Other attributes of these elements are ignored.
+Finding an invalid `<precondition>` or `<postcondition>` is an error. Other attributes of these elements are ignored, except `accessor`, as stated above.
 
 The trimmed value of the `condition` attribute is called the declared condition. It is taken as is: the library does not check that it is a valid C# expression, and does not replace parameter names in it. Since it is the value of an XML attribute, characters such as `<` and `&` are escaped in the documentation file (`&lt;`, `&amp;&amp;`), and the XML reader replaces them with the characters they stand for.
 
 The value of the `<precondition>` or `<postcondition>` element is read as a string, including all child tags, and trimmed, as for an `<exception>` element. This value is called the declared description, and can be the empty string. As for the exception description, it is treated as plain text.
 
-The `<nothrow>` element is not part of [Annex D of the C# language definition][csharp-definition-annex-d] either. It declares that the method throws no exception other than those of its preconditions, as stated by the `NoThrow` member of the `MethodContract` class in [the data model specification][data-model-spec]. It is written `<nothrow/>`.
+The `<nothrow>` element is not part of [Annex D of the C# language definition][csharp-definition-annex-d] either. It declares that the method throws no exception other than those of its preconditions, as stated by the `NoThrow` member of the `MemberContract` class in [the data model specification][data-model-spec]. It is written `<nothrow/>`.
 
 Validity of `<nothrow>`:
 + There can be at most one `<nothrow>` element. More than one is an error.
@@ -570,7 +602,7 @@ Validity of `<inheritdoc>`:
 + There can be at most one `<inheritdoc>` element. More than one is an error.
 + There must be no `<param>`, `<exception>`, `<precondition>`, `<postcondition>` or `<nothrow>` elements. Mixing inherited and explicit documentation is not supported.
 + This element can have no `cref` attribute. It is then called an empty `<inheritdoc/>` element: the documentation is inherited, but the method it is inherited from is not named.
-+ If this element has a `cref` attribute, its value must begin with `M:` followed by a valid full method signature as defined by [the data model extensions specification][data-model-extensions-spec]. The part that follows `M:` is first normalized, as specified in the [Explicit Implementation Names](#explicit-implementation-names) section, then checked using the `TryParseFullMethodSignature` method of the data model extensions. This method returns a `FullMethodName` object when successful. In particular, an empty `cref` attribute (`cref=""`) is invalid. As for the method signature in the `name` attribute, parameters of the inherited method can be arrays, pointers, or passed by reference.
++ If this element has a `cref` attribute, its value must begin with `M:` followed by a valid full member signature as defined by [the data model extensions specification][data-model-extensions-spec]. The part that follows `M:` is first normalized, as specified in the [Explicit Implementation Names](#explicit-implementation-names) section, then checked using the `TryParseFullMemberSignature` method of the data model extensions. This method returns a `FullMemberName` object when successful. In particular, an empty `cref` attribute (`cref=""`) is invalid. As for the method signature in the `name` attribute, parameters of the inherited method can be arrays, pointers, or passed by reference.
 + As an exception to the previous rule, a `cref` attribute that begins with `M:` or `P:` followed by the current type full name and `.<G>$` names a member of an extension block. Its validity is checked as specified in the [Extension Blocks](#extension-blocks) section.
 + As another exception, a `cref` attribute that begins with `P:`, `T:`, `F:` or `E:`, and does not name a member of an extension block, names a member that is not a method: a property, a type, a field or an event. The rest of the `cref` attribute is not checked.
 
@@ -579,12 +611,12 @@ The `<inheritdoc>` element value is ignored, only the `cref` attribute is consid
 Finding an invalid `<inheritdoc>` is an error. In particular, a `cref` attribute that begins with `N:`, with `!:` (a `cref` attribute that the compiler could not resolve, and already reported with warning CS1574), or with any prefix not listed above, is an error.
 
 If the `<inheritdoc>` is valid, the inherited method signature is:
-+ For an empty `<inheritdoc/>` element, `FullMethodName.Empty`, as specified in [the data model specification][data-model-spec]. The library does not try to find the method the documentation is inherited from, typically in the base class or in an implemented interface: the documentation file does not contain the information needed to do so. This is left to the code that uses the code contract.
++ For an empty `<inheritdoc/>` element, `FullMemberName.Empty`, as specified in [the data model specification][data-model-spec]. The library does not try to find the method the documentation is inherited from, typically in the base class or in an implemented interface: the documentation file does not contain the information needed to do so. This is left to the code that uses the code contract.
 + For a `cref` attribute that names a member of an extension block, there is no inherited method signature. The method is an implementation method or an extension property accessor, processed as specified in the [Extension Blocks](#extension-blocks) section.
 + For a `cref` attribute that names a member that is not a method, there is no inherited method signature. The method is skipped, as specified below.
-+ Otherwise, the `FullMethodName` object obtained from parsing the normalized part that follows `M:` in the `cref` attribute.
++ Otherwise, the `FullMemberName` object obtained from parsing the normalized part that follows `M:` in the `cref` attribute.
 
-A method that inherits the documentation of a member that is not a method cannot be represented in the code contract: a `FullMethodName` object only names methods, and `FullMethodName.Empty` tells the code that uses the code contract to look for the inherited method in a base type or an implemented interface, which would be wrong. A typical case is a method that inherits the documentation of a property:
+A method that inherits the documentation of a member that is not a method is not supported. A `FullMemberName` object can name a property, but the contract of a property is made of one contract per accessor, and none of them is the contract of the method. For a type, a field or an event, there is no contract to inherit at all, and `FullMemberName.Empty` would tell the code that uses the code contract to look for the inherited method in a base type or an implemented interface, which would be wrong. A typical case is a method that inherits the documentation of a property:
 
 ```csharp
 /// <summary>Gets text.</summary>
@@ -638,7 +670,7 @@ If a `<member>` element is a valid method, then according to the rules of the pr
 + The method has zero or more declared postconditions, obtained from `<postcondition>` elements, in the order of the elements. Each has a declared condition that is a non-empty string, and a declared description that can be the empty string.
 + The method may be declared not to throw, from a `<nothrow>` element, in which case the list of exceptions is empty and the method is not declared to throw.
 + The method may be declared to throw, from an `<exception>` element, as specified in the [Method Parsing](#method-parsing) section.
-+ The method may have an inherited method signature, possibly `FullMethodName.Empty`, in which case the lists of parameters, exceptions, declared preconditions and declared postconditions are empty, and the method is neither declared not to throw nor declared to throw.
++ The method may have an inherited method signature, possibly `FullMemberName.Empty`, in which case the lists of parameters, exceptions, declared preconditions and declared postconditions are empty, and the method is neither declared not to throw nor declared to throw.
 
 The `MethodCount` field is incremented. This count encompasses all valid methods, whether they have an explicit or inherited documentation.
 
@@ -657,35 +689,36 @@ If we find a match for the namespace, the current namespace code contract is the
 
 If we find a match for the type, the current type code contract is the `TypeContract` object found in the namespace code contract. Otherwise, it's a default `TypeContract` object created with the following:
 + `Signature` is the current type full name from the parsing result.
-+ `Methods` is an empty collection.
++ `Methods` and `Properties` are empty collections.
 
 If we find a match for the method, the current method code contract is the `MethodContract` object found in the type code contract. Otherwise, it's a default `MethodContract` object created with the following:
 + `Signature` is the method signature from the parsing result.
 + `InheritDoc` is set to `null` (this member is nullable).
-+ `Preconditions`, `Postconditions` and `Exceptions` are empty collections.
-+ `NoThrow` is `false`.
++ `Contract` is `MemberContract.Empty`: its `Preconditions`, `Postconditions` and `Exceptions` members are empty collections, and its `NoThrow` member is `false`.
 
 Note that the search is done in the code contract as updated by previous members, so a method documented twice appears only once.
 
 ### Method Contract Merge
 
-If there is an inherited method signature the `InheritDoc` of the `MethodContract` object is replaced in the current method code contract, the `Preconditions`, `Postconditions` and `Exceptions` members are cleared, and `NoThrow` is set to `false`, removing the previous contract. This form of merge doesn't fail. This applies to an empty `<inheritdoc/>` element as well: `InheritDoc` is then set to `FullMethodName.Empty`.
+If there is an inherited method signature the `InheritDoc` of the `MethodContract` object is replaced in the current method code contract, and its `Contract` member is set to `MemberContract.Empty`, removing the previous contract. This form of merge doesn't fail. This applies to an empty `<inheritdoc/>` element as well: `InheritDoc` is then set to `FullMemberName.Empty`.
 
-Otherwise the documentation is explicit, and the conditions of the current method code contract are regenerated:
-+ Its preconditions are merged with the parameters, the exceptions and the declared preconditions from the `<member>` element, and with the receiver for an instance member of an extension block, as specified in the [Merging Preconditions](#merging-preconditions) section.
-+ Its postconditions are merged with the declared postconditions from the `<member>` element, as specified in the [Merging Postconditions](#merging-postconditions) section.
-+ `InheritDoc` is set to `null`. The `Exceptions` member is left untouched.
-+ If the method is declared not to throw, `NoThrow` is set to `true`. Otherwise, if the method is declared to throw, `NoThrow` is set to `false`. Otherwise, it is left untouched.
+Otherwise the documentation is explicit: `InheritDoc` is set to `null`, and the `Contract` member is merged with the documentation of the method, as specified below.
+
+A member contract, the `Contract` member of a method contract or an accessor contract of a property contract (see the [Property Contract Merge](#property-contract-merge) section), is merged with the following, obtained from the documentation: parameters, an optional receiver, exceptions, declared preconditions, declared postconditions, whether the member is declared not to throw, and whether it is declared to throw. The conditions of the member contract are regenerated:
++ Its preconditions are merged with the parameters, the receiver, the exceptions and the declared preconditions, as specified in the [Merging Preconditions](#merging-preconditions) section. For a method, the receiver is that of an instance member of an extension block, and there is none otherwise.
++ Its postconditions are merged with the declared postconditions, as specified in the [Merging Postconditions](#merging-postconditions) section.
++ The `Exceptions` member is left untouched.
++ If the member is declared not to throw, `NoThrow` is set to `true`. Otherwise, if the member is declared to throw, `NoThrow` is set to `false`. Otherwise, it is left untouched.
 
 The conditions generated by a previous conversion, whose `Source` member is `ConditionSource.Declared` or `ConditionSource.Inferred`, are replaced by those generated from the current documentation, and the conditions written by hand, whose `Source` member is `ConditionSource.Manual`, are kept. Its result can have no precondition and no postcondition.
 
-The library never writes the `Exceptions` member: its content, if any, was written by hand. If the method is declared not to throw and `Exceptions` is not empty, the merged method contract would be invalid, as specified in [the data model specification][data-model-spec]: this is an error. Otherwise, this form of merge doesn't fail either.
+The library never writes the `Exceptions` member: its content, if any, was written by hand. If the member is declared not to throw and `Exceptions` is not empty, the merged member contract would be invalid, as specified in [the data model specification][data-model-spec]: this is an error. Otherwise, this form of merge doesn't fail either.
 
 Unlike a condition, `NoThrow` does not record whether it was set by hand or by a previous conversion. It is therefore set to `false` from explicit documentation only when the documentation states that the method throws: a value of `true` written by hand, for example in the method contract of a library whose documentation has no `<nothrow>` element, is kept, unless the documentation of the method has an `<exception>` element that contradicts it. An `<exception>` element for one of the three argument exceptions does not contradict it, since these are the exceptions of preconditions: the documentation files of the .NET reference packs have such elements on most methods. As a consequence, removing the `<nothrow>` element from the documentation of a method does not change its method contract, unless an `<exception>` element that declares the method to throw is added: otherwise, `NoThrow` must be set to `false` by hand.
 
 ### After Merge
 
-If the method was not a match in the type code contract, the documentation is explicit, and the merged method contract has no precondition, no postcondition and its `NoThrow` member is `false`, the method contract is not added to the code contract, and we just loop to consider the next member. A method contract is not created for a method whose documentation produces no condition and does not declare that the method does not throw.
+If the method was not a match in the type code contract, the documentation is explicit, and the `Contract` member of the merged method contract has no precondition, no postcondition and its `NoThrow` member is `false`, the method contract is not added to the code contract, and we just loop to consider the next member. A method contract is not created for a method whose documentation produces no condition and does not declare that the method does not throw.
 
 Otherwise, if the method was a match in the type code contract, the type code contract is updated with the merged `MethodContract` object, otherwise this object is added to the list of methods for that type. We do the same replace-or-add operations for the `TypeContract` and `NamespaceContract` objects, to obtain the updated code contract.
 
@@ -693,7 +726,123 @@ Note that the method contract is updated even when the documentation produces no
 + If all `<exception>`, `<precondition>` and `<postcondition>` elements are removed from the documentation of a method, the conditions generated from them are removed from its method contract. If the documentation also had a `<nothrow>` element, `NoThrow` stays `true`, as specified in the [Method Contract Merge](#method-contract-merge) section.
 + If the documentation of a method switches from inherited to explicit, `InheritDoc` is set to `null`.
 
-If `DisplayAlteredMethods` is `true` in options, and the merged method contract was added to the type code contract, or replaced a method contract that is not equal to it, we send a message to the client with `LogLevel.Information` and the following content verbatim: `<namespace>.<type>.<method>.` where `<namespace>`, `<type>` and `<method>` are replaced with the current namespace name, current type name and current method signature, respectively. Equality is that of the `MethodContract` class, as specified in [the data model specification][data-model-spec]. As a consequence, converting the same documentation twice in a row sends no such message the second time.
+If `DisplayAlteredMembers` is `true` in options, and the merged method contract was added to the type code contract, or replaced a method contract that is not equal to it, we send a message to the client with `LogLevel.Information` and the following content verbatim: `<namespace>.<type>.<method>.` where `<namespace>`, `<type>` and `<method>` are replaced with the current namespace name, current type name and current method signature, respectively. Equality is that of the `MethodContract` class, as specified in [the data model specification][data-model-spec]. As a consequence, converting the same documentation twice in a row sends no such message the second time.
+
+We then loop to consider the next member.
+
+### Property Parsing
+
+If the first character is `P` the member is a property or an indexer. In the rest of this document, "property" includes indexers.
++ The property full name is the attribute content, and we know it is not empty.
++ The declaring type, the current namespace name, the current type name, the type parameter count and the current type full name are obtained as for a method, as specified in the [Method Parsing](#method-parsing) section. Finding no declaring type is an error.
++ The property signature is then the substring of the content after the current type full name with the dot discarded.
++ If the property signature begins with `<G>$`, the member is an extension property. It is ignored: its child elements are not checked, and the rest of this section does not apply (see the [Extension Property Accessors](#extension-property-accessors) section).
++ The property signature is normalized, as specified in the [Explicit Implementation Names](#explicit-implementation-names) section. In the rest of this document, the property signature is the normalized one.
++ The property signature must follow the format specified in [the data model specification][data-model-spec], *Property Signature* section. When checking the property signature with `TryParsePropertySignature` the count of generic type parameters for the enclosing type is the type parameter count. A property signature that is empty, or that does not meet this format, is not supported: the property is skipped, as specified below.
+
+For example, `P:Ns.Foo.Count` has the property signature `Count`, and `P:Ns.Foo.Item(System.String)`, an indexer, has the property signature `Item(System.String)`.
+
+A property whose signature is not supported is skipped, as a method in the same case:
++ A message is sent to the client with `LogLevel.Warning` and the following content verbatim: `Unsupported property signature in '<property>', the property is skipped.` where `<property>` is replaced with the property full name, as read from the `name` attribute, before normalization.
++ The child elements of the `<member>` element are not checked, and the rest of this section does not apply.
++ The [Valid Property Parsing](#valid-property-parsing) section does not apply: the `PropertyCount` field is not incremented, the undocumented property table is not changed, and nothing is added to the code contract.
++ The conversion continues with the next member.
+
+Note that the documentation file tells neither which accessors a property has, nor whether it has a `set` or an `init` accessor: `P:Ns.Foo.Count` is the same for `int Count { get; }`, `int Count { get; set; }` and `int Count { set; }`. The library does not try to find out, as specified in the [Accessor Attribute](#accessor-attribute) section.
+
+`<param>`, `<exception>`, `<precondition>`, `<postcondition>`, `<nothrow>` and `<inheritdoc>` elements are checked for validity as specified in the [Method Parsing](#method-parsing) section, with the following differences:
++ The `<exception>`, `<precondition>`, `<postcondition>` and `<nothrow>` elements can have an `accessor` attribute, as specified in the [Accessor Attribute](#accessor-attribute) section. In particular, a `<nothrow>` element can have this attribute, and no other.
++ The `<param>` elements are those of the parameters of an indexer.
++ The rules on the number of `<nothrow>` elements, and on `<exception>` elements combined with a `<nothrow>` element, are checked per accessor, as specified in the [Accessor Attribute](#accessor-attribute) section.
++ A `cref` attribute of `<inheritdoc>` that begins with `P:` must be followed by a valid full member signature. The part that follows `P:` is normalized, as specified in the [Explicit Implementation Names](#explicit-implementation-names) section, then checked using the `TryParseFullMemberSignature` method of the data model extensions, as for the `M:` prefix in a method.
++ A `cref` attribute of `<inheritdoc>` that begins with `M:`, `T:`, `F:` or `E:` names a member that is not a property. The rest of the `cref` attribute is not checked. A `cref` attribute that begins with `M:` or `P:` followed by the current type full name and `.<G>$` names a member of an extension block, and is an error.
+
+If the `<inheritdoc>` is valid, the inherited member name is:
++ For an empty `<inheritdoc/>` element, `FullMemberName.Empty`.
++ For a `cref` attribute that names a member that is not a property, there is no inherited member name. The property is skipped, as specified below.
++ Otherwise, the `FullMemberName` object obtained from parsing the normalized part that follows `P:` in the `cref` attribute.
+
+A property that inherits the documentation of a member that is not a property is not supported, for the same reason as a method that inherits the documentation of a member that is not a method. It is skipped, as such a method is: the [Valid Property Parsing](#valid-property-parsing) section does not apply, except for the undocumented property table. The `PropertyCount` field is not incremented and nothing is added to the code contract, but the property is removed from the undocumented property table if it exists in it, and its property contract in the code contract input stream is kept unchanged.
+
+### Accessor Attribute
+
+The `<exception>`, `<precondition>`, `<postcondition>` and `<nothrow>` elements of a property can have an `accessor` attribute. These elements are called accessor elements in this section. The `accessor` attribute is a C#V extension, specified in [the analyzer specification][analyzer-spec], and the compiler copies it unchanged to the documentation file.
+
+The value of the attribute must be `get` or `set`, compared using ordinal string comparison. Any other value, including the empty string, is an error. This check is made before the other checks of the element, and also applies to an element that is otherwise ignored, such as an `<exception>` element whose `cref` attribute begins with `!:`.
+
+In the rest of this document, the getter is the `get` accessor of the property, and the setter is its `set` or `init` accessor. An accessor element covers:
++ The getter, if the value of its `accessor` attribute is `get`.
++ The setter, if the value of its `accessor` attribute is `set`.
++ The getter and the setter, if it has no `accessor` attribute.
+
+The library does not know which accessors the property has. An accessor element without an `accessor` attribute covers the getter and the setter, even if the property has only one of them. An `accessor` attribute that names an accessor the property does not have is not detected: the analyzer reports it.
+
+The rules on `<nothrow>` elements specified in the [Method Parsing](#method-parsing) section are checked for each accessor, considering only the accessor elements that cover it:
++ An accessor can be covered by at most one `<nothrow>` element. For example, `<nothrow accessor="get"/>` and `<nothrow accessor="set"/>` are valid together, but `<nothrow/>` and `<nothrow accessor="get"/>` are not.
++ An accessor covered by a `<nothrow>` element must not be covered by an `<exception>` element, including one that is otherwise ignored. For example, `<nothrow accessor="get"/>` and `<exception accessor="set" cref="...">` are valid together, but `<nothrow/>` and `<exception accessor="set" cref="...">` are not.
+
+Finding a `<nothrow>` element that breaks one of these rules is an error.
+
+For each accessor, the following are obtained from the accessor elements that cover it, as for a method from all its elements:
++ The exceptions, the declared preconditions and the declared postconditions, in the order of the elements.
++ Whether the accessor is declared not to throw, if a `<nothrow>` element covers it.
++ Whether the accessor is declared to throw, if an `<exception>` element that covers it declares it to throw, as specified in the [Method Parsing](#method-parsing) section.
+
+The parameters, obtained from `<param>` elements, are the same for both accessors. The implicit `value` parameter of the setter has no `<param>` element, and is therefore not a parameter in the sense of the [Converting Exceptions To Preconditions](#converting-exceptions-to-preconditions) section: an exception description that references it is not converted by a known pattern that uses `|Pn|` for it. A property has no receiver.
+
+A declared condition is taken as is, as for a method: the library does not check that the `value` and `result` names it may contain exist in the accessors it covers.
+
+### Valid Property Parsing
+
+If a `<member>` element is a valid property, then according to the rules of the preceding sections, we know the current namespace name, the current type name and the property signature, and either the parameters and, for each accessor, the data listed in the [Accessor Attribute](#accessor-attribute) section, or an inherited member name, possibly `FullMemberName.Empty`.
+
+The `PropertyCount` field is incremented. This count encompasses all valid properties, whether they have an explicit or inherited documentation.
+
+With the namespace name, the type name and the property signature, we check if the property exists in the list of properties in the undocumented property table. If it exists the property is removed from the list.
+
+We look in the code contract for the namespace and the type as specified in the [Valid Method Parsing](#valid-method-parsing) section, and for a `PropertyContract` object in the `Properties` member of the type code contract whose `Signature` member matches the current property signature.
+
+If we find a match for the property, the current property code contract is the `PropertyContract` object found in the type code contract. Otherwise, it's a default `PropertyContract` object created with the following:
++ `Signature` is the property signature from the parsing result.
++ `InheritDoc`, `GetterContract` and `SetterContract` are set to `null`.
+
+### Property Contract Merge
+
+If there is an inherited member name the `InheritDoc` of the `PropertyContract` object is replaced in the current property code contract, and each of `GetterContract` and `SetterContract` that is not `null` is set to `MemberContract.Empty`, removing the previous contract. If both are `null`, both are set to `MemberContract.Empty`: the library does not know which accessors the property has, and the inherited documentation applies to those it has. This form of merge doesn't fail.
+
+Otherwise the documentation is explicit, `InheritDoc` is set to `null`, and each accessor contract, `GetterContract` then `SetterContract`, is merged with the parameters and the data obtained for this accessor, as specified for a member contract in the [Method Contract Merge](#method-contract-merge) section, without receiver:
++ If the accessor contract is not `null`, the merged member contract replaces it.
++ If the accessor contract is `null`, `MemberContract.Empty` is merged instead. If the result is equal to `MemberContract.Empty`, the accessor contract stays `null`. Otherwise, the result becomes the accessor contract.
+
+An accessor contract is therefore created only when the documentation produces a condition for this accessor, or declares that it does not throw, and an existing accessor contract is never set back to `null`, even if the documentation no longer produces anything for it. In the code contract, `null` means that there is no contract for the accessor, whether the property has the accessor or not: an accessor element without an `accessor` attribute creates a contract for both accessors, including one that the property does not have, which is never looked up by the code that uses the code contract.
+
+The exceptions are converted to preconditions once per `<exception>` element, as specified in the [Converting Exceptions To Preconditions](#converting-exceptions-to-preconditions) section, before the merge: an element that covers both accessors updates the `ConvertedPatternCount` field and the `EncounteredPatternTable` field once, and the precondition obtained, if any, is used in the merge of both accessor contracts. The `ConvertedMethodCount` and `FullyConvertedMethodCount` fields are not changed for a property.
+
+For example, the following members:
+
+```xml
+<member name="P:Ns.Foo.Count">
+    <precondition condition="value >= 0" cref="T:System.ArgumentOutOfRangeException" accessor="set">The count must not be negative.</precondition>
+    <exception cref="T:System.InvalidOperationException" accessor="get">The count is not known.</exception>
+    <nothrow accessor="set"/>
+</member>
+<member name="P:Ns.Foo.Item(System.String)">
+    <param name="key">The key.</param>
+    <precondition condition="key is not null" cref="T:System.ArgumentNullException">The key is required.</precondition>
+</member>
+```
+
+produce, if the code contract has no contract for them:
++ For `Count`, no getter contract, since the getter is only declared to throw, and a setter contract with the precondition `value >= 0` and `NoThrow` set to `true`.
++ For `Item(System.String)`, a getter contract and a setter contract, each with the precondition `key is not null`, whether the indexer has a setter or not.
+
+### After Property Merge
+
+If the property was not a match in the type code contract, the documentation is explicit, and both `GetterContract` and `SetterContract` are `null` in the merged property contract, the property contract is not added to the code contract, and we just loop to consider the next member.
+
+Otherwise, if the property was a match in the type code contract, the type code contract is updated with the merged `PropertyContract` object, otherwise this object is added to the list of properties for that type. We do the same replace-or-add operations for the `TypeContract` and `NamespaceContract` objects, to obtain the updated code contract. Since an accessor contract is never set back to `null`, a property contract that was valid remains valid.
+
+If `DisplayAlteredMembers` is `true` in options, and the merged property contract was added to the type code contract, or replaced a property contract that is not equal to it, we send a message to the client as specified in the [After Merge](#after-merge) section, with the current property signature in place of the current method signature. Equality is that of the `PropertyContract` class.
 
 We then loop to consider the next member.
 
@@ -815,7 +964,7 @@ A method whose `<inheritdoc>` element has a `cref` attribute that begins with `P
 
 An extension property accessor is ignored, like a property: the [Valid Method Parsing](#valid-method-parsing) section does not apply. The `MethodCount` field is not incremented, the undocumented method table is not changed, and nothing is added to the code contract. As a consequence, a method contract for this accessor in the code contract input stream is removed when [closing up](#closing-up).
 
-The `<member>` elements of extension properties themselves, with a `P:` prefix, are ignored as specified in the [Member Parsing](#member-parsing) section.
+The `<member>` elements of extension properties themselves, with a `P:` prefix, are ignored as specified in the [Property Parsing](#property-parsing) section.
 
 #### Skeleton Members
 
@@ -839,7 +988,7 @@ The parameters of the pending method are the parameters of the skeleton member, 
 
 The exceptions, the declared preconditions, the declared postconditions, whether it is declared not to throw or declared to throw, and the inherited method signature of the pending method are those of the skeleton member. A declared condition is taken as is: it names the receiver with the name used in the source code.
 
-The pending method is then processed as specified in the [Valid Method Parsing](#valid-method-parsing) section, from the search in the code contract onward, using the namespace name, type name, type full name and method signature of the pending method instead of the current values. This includes the [Method Contract Merge](#method-contract-merge) and the [After Merge](#after-merge) sections, except that we don't loop to consider the next member until all pending methods of the list have been processed. In particular, when the skeleton member has explicit documentation, `InheritDoc` is set to `null` in the method contract of the implementation method, and the message sent when `DisplayAlteredMethods` is `true` names the implementation method.
+The pending method is then processed as specified in the [Valid Method Parsing](#valid-method-parsing) section, from the search in the code contract onward, using the namespace name, type name, type full name and method signature of the pending method instead of the current values. This includes the [Method Contract Merge](#method-contract-merge) and the [After Merge](#after-merge) sections, except that we don't loop to consider the next member until all pending methods of the list have been processed. In particular, when the skeleton member has explicit documentation, `InheritDoc` is set to `null` in the method contract of the implementation method, and the message sent when `DisplayAlteredMembers` is `true` names the implementation method.
 
 For example, with known patterns that include `<paramref name="|R|"/> is null.` with the condition `|R| is not null`, `<paramref name="|P1|"/> is null.` with the condition `|P1| is not null`, and `<paramref name="|P1|"/> is negative or zero.` with the condition `|P1| > 0`, the documentation file in the [Documentation File Format](#documentation-file-format) section produces:
 + For `Repeat(System.String,System.Int32)`, the receiver `s` and the parameter `count`, and the preconditions `s is not null` and `count > 0`, from the patterns `<paramref name="|R|"/> is null.` and `<paramref name="|P1|"/> is negative or zero.`.
@@ -862,11 +1011,13 @@ The undocumented type table is also enumerated:
   * If the `Types` list becomes empty after a removal, the `NamespaceContract` is removed from the `Namespaces` list. Existing empty lists are left untouched.
 
 The undocumented method table is enumerated:
-+ For a given namespace, for all type names in the `MethodDictionary`, for all `FullMethodName`:
++ For a given namespace, for all type names in the `MemberDictionary`, for all `FullMemberName`:
   * We locate the `NamespaceContract` entry by its namespace name, and in that object the `TypeContract` entry by its type full name.
   * If the `NamespaceContract` or the `TypeContract` cannot be found it has been removed by the previous step. Otherwise in that object we locate the `MethodContract` by its signature. This entry is removed from the `Methods` list.
 
-After these two removal operations any namespace, type or method no longer documented should have been removed from the code contract. Types that are documented, but no longer contain any documented methods are not removed, though now the `Methods` collection is empty for them.
+The undocumented property table is enumerated in the same way, and each `PropertyContract` found is removed from the `Properties` list.
+
+After these removal operations any namespace, type, method or property no longer documented should have been removed from the code contract. Types that are documented, but no longer contain any documented methods or properties are not removed, though now the `Methods` and `Properties` collections are empty for them.
 
 The updated code contract is then serialized to JSON format, using the serializer from the `System.Text.Json` namespace and options from the `JsonOptions` member of `ConverterOptions`. The serialized result is written in the `CodeContractOutputStream` stream, then the stream's position is reset to 0. Given the requirements on the output stream, any exception thrown can only be due to an invalid `JsonOptions`, a client error, and is not caught.
 
@@ -887,7 +1038,9 @@ First we build the list of generated preconditions, initially empty:
 + For each declared precondition, in order, a new `Precondition` object is added at the end of the list. Its `Condition` member is the declared condition, its `Exception` member the exception type, its `Description` member the declared description, and its `Source` member `ConditionSource.Declared`.
 + Then, for each exception, in order, we try to obtain a new `Precondition` object from the parameters, the receiver if any, and this exception. How to obtain it is described in the [Converting Exceptions To Preconditions](#converting-exceptions-to-preconditions) section. If we can obtain it, it is added at the end of the list. Its `Source` member is `ConditionSource.Inferred`.
 
-If at least one exception was converted to a precondition successfully, the `ConvertedMethodCount` field is incremented. In this case, if all exceptions could be converted successfully as well then the `FullyConvertedMethodCount` field is also incremented. Declared preconditions are not counted.
+For an accessor of a property, the precondition obtained from each exception has already been obtained once for the `<exception>` element, as specified in the [Property Contract Merge](#property-contract-merge) section, and is not obtained again: the fields of the library are not updated a second time.
+
+If at least one exception of a method was converted to a precondition successfully, the `ConvertedMethodCount` field is incremented. In this case, if all exceptions could be converted successfully as well then the `FullyConvertedMethodCount` field is also incremented. Declared preconditions are not counted.
 
 Then we build the list of kept preconditions, from the existing `Precondition` items, in order. An existing item is kept if:
 + Its `Source` member is `ConditionSource.Manual`.
@@ -1006,6 +1159,7 @@ For each message the value at the end is taken from the non-converted pattern co
 | Message | Value |
 | ------- | ----- |
 | `Number of methods` | `MethodCount` |
+| `Number of properties` | `PropertyCount` |
 | `Number of patterns converted` | `ConvertedPatternCount` |
 | `Number of patterns not converted` | non-converted pattern count |
 | `Number of methods for which at least one pattern was converted` | `ConvertedMethodCount` |
@@ -1025,6 +1179,7 @@ If developers have room to make some design choices, they can use this section a
 
 The core library only supports an `<inheritdoc>` element that names an extension member in a method of the same static class. Inheriting the documentation of an extension member from a method of another type, or from another extension member, could be supported by resolving the `cref` attribute the same way, through the pending method table.
 
+[analyzer-spec]: https://github.com/C-Sharp-V/Analyzer/blob/master/Doc/Analyzer-Specification.md
 [csharp-definition-annex-d]: https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/documentation-comments
 [csharp-definition-keywords]: https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/language-specification/lexical-structure#644-keywords
 [data-model-spec]: https://github.com/C-Sharp-V/DataModel/blob/master/Doc/DataModel-Specification.md

@@ -57,8 +57,8 @@ internal sealed class ConversionStateTests
         Assert.That(State.UndocumentedMethodTable.Keys, Is.EquivalentTo([Namespace, OtherNamespace]));
         Assert.That(State.UndocumentedMethodTable[Namespace].Keys, Is.EquivalentTo([FooName, GenericName]));
         Assert.That(State.UndocumentedMethodTable[Namespace][FooName],
-                    Is.EqualTo([new FullMethodName(Namespace, FooName, RunSignature), new FullMethodName(Namespace, FooName, StopSignature)]));
-        Assert.That(State.UndocumentedMethodTable[Namespace][GenericName], Is.EqualTo([new FullMethodName(Namespace, GenericName, RunSignature)]));
+                    Is.EqualTo([new FullMemberName(Namespace, FooName, RunSignature), new FullMemberName(Namespace, FooName, StopSignature)]));
+        Assert.That(State.UndocumentedMethodTable[Namespace][GenericName], Is.EqualTo([new FullMemberName(Namespace, GenericName, RunSignature)]));
     }
 
     [Test]
@@ -83,7 +83,7 @@ internal sealed class ConversionStateTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(State.UndocumentedTypeTable[Namespace], Is.EqualTo([NestedName]));
-        Assert.That(State.UndocumentedMethodTable[Namespace][NestedName], Is.EqualTo([new FullMethodName(Namespace, NestedName, "Run(`1)")]));
+        Assert.That(State.UndocumentedMethodTable[Namespace][NestedName], Is.EqualTo([new FullMemberName(Namespace, NestedName, "Run(`1)")]));
     }
 
     [Test]
@@ -250,7 +250,7 @@ internal sealed class ConversionStateTests
 
         State.SetMethodDocumented(RunSignature);
 
-        Assert.That(State.UndocumentedMethodTable[Namespace][FooName], Is.EqualTo([new FullMethodName(Namespace, FooName, StopSignature)]));
+        Assert.That(State.UndocumentedMethodTable[Namespace][FooName], Is.EqualTo([new FullMemberName(Namespace, FooName, StopSignature)]));
     }
 
     [Test]
@@ -364,7 +364,7 @@ internal sealed class ConversionStateTests
 
         SetCurrentType(State, Namespace, FooName, typeParameterCount: 0, FooFullName);
         MethodContract Method = State.FindMethod(State.GetCurrentLocation(RunSignature), out NamespaceContract NamespaceContract, out TypeContract TypeContract);
-        MethodContract Updated = Method with { Preconditions = [SampleMembers.NullPrecondition] };
+        MethodContract Updated = Method with { Contract = Method.Contract with { Preconditions = [SampleMembers.NullPrecondition] } };
 
         State.ReplaceOrAdd(NamespaceContract, TypeContract, Updated);
 

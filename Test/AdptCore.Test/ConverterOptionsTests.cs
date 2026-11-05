@@ -15,7 +15,7 @@ internal sealed class ConverterOptionsTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Options.Version, Is.Empty);
-        Assert.That(Options.DisplayAlteredMethods, Is.False);
+        Assert.That(Options.DisplayAlteredMembers, Is.False);
         Assert.That(Options.JsonOptions, Is.Null);
         Assert.That(Options.Patterns, Is.SameAs(PatternList.Empty));
         Assert.That(Options.Culture, Is.SameAs(CultureInfo.CurrentCulture));
@@ -28,7 +28,7 @@ internal sealed class ConverterOptionsTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Options.Version, Is.Empty);
-        Assert.That(Options.DisplayAlteredMethods, Is.False);
+        Assert.That(Options.DisplayAlteredMembers, Is.False);
         Assert.That(Options.JsonOptions, Is.Null);
         Assert.That(Options.Patterns, Is.SameAs(PatternList.Empty));
         Assert.That(Options.Culture.Name, Is.EqualTo(CultureInfo.CurrentCulture.Name));
@@ -41,11 +41,11 @@ internal sealed class ConverterOptionsTests
 
         JsonSerializerOptions JsonOptions = new();
         MarkingCulture Culture = new();
-        ConverterOptions Options = new() { Version = Version, DisplayAlteredMethods = true, JsonOptions = JsonOptions, Patterns = SamplePatterns.Known, Culture = Culture };
+        ConverterOptions Options = new() { Version = Version, DisplayAlteredMembers = true, JsonOptions = JsonOptions, Patterns = SamplePatterns.Known, Culture = Culture };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Options.Version, Is.EqualTo(Version));
-        Assert.That(Options.DisplayAlteredMethods, Is.True);
+        Assert.That(Options.DisplayAlteredMembers, Is.True);
         Assert.That(Options.JsonOptions, Is.SameAs(JsonOptions));
         Assert.That(Options.Patterns, Is.SameAs(SamplePatterns.Known));
         Assert.That(Options.Culture, Is.SameAs(Culture));

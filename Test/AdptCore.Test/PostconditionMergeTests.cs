@@ -73,10 +73,10 @@ internal sealed class PostconditionMergeTests
                                      PostconditionTag(Condition, Description));
         MethodContract Bar = new(SampleMembers.MethodSignature,
                                  InheritDoc: null,
-                                 [SampleMembers.NullPrecondition],
-                                 [ContractBuilder.DeclaredPostcondition(Condition, Description)],
-                                 Exceptions: [],
-                                 NoThrow: false);
+                                 new MemberContract([SampleMembers.NullPrecondition],
+                                                    [ContractBuilder.DeclaredPostcondition(Condition, Description)],
+                                                    Exceptions: [],
+                                                    NoThrow: false));
         AssemblyContract Expected = SampleMembers.FooContract(Bar);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
@@ -92,10 +92,10 @@ internal sealed class PostconditionMergeTests
     {
         MethodContract Bar = new(SampleMembers.MethodSignature,
                                  InheritDoc: null,
-                                 Preconditions: [],
-                                 [ContractBuilder.DeclaredPostcondition(Condition, Description)],
-                                 Exceptions: [],
-                                 NoThrow: false);
+                                 new MemberContract(Preconditions: [],
+                                                    [ContractBuilder.DeclaredPostcondition(Condition, Description)],
+                                                    Exceptions: [],
+                                                    NoThrow: false));
         AssemblyContract Expected = SampleMembers.FooContract(Bar);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, BarWithPostcondition());
@@ -111,11 +111,11 @@ internal sealed class PostconditionMergeTests
 
     private static async Task<ImmutableArray<Postcondition>> MergeBarAsync(string method, params ImmutableArray<Postcondition> existing)
     {
-        MethodContract Bar = new(SampleMembers.MethodSignature, InheritDoc: null, Preconditions: [], existing, Exceptions: [], NoThrow: false);
+        MethodContract Bar = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], existing, Exceptions: [], NoThrow: false));
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(Bar), SampleMembers.FooType, method);
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
 
-        return Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Postconditions;
+        return Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Contract.Postconditions;
     }
 }

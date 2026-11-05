@@ -24,11 +24,9 @@ internal sealed class MemberParsingTests
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"Invalid member name '{name}'."]));
     }
 
-    [TestCase("""<member name="P:Ns.Foo.Prop"/>""")]
     [TestCase("""<member name="F:Ns.Foo.Field"/>""")]
     [TestCase("""<member name="E:Ns.Foo.Changed"/>""")]
     [TestCase("""<member name="N:Ns"/>""")]
-    [TestCase("""<member name="P:x"/>""")]
     [TestCase("""<member name="!:Anything at all"/>""")]
     public async Task TestIgnoredMember(string member)
     {

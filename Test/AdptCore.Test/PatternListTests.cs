@@ -259,7 +259,7 @@ internal sealed class PatternListTests
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.TextMethod("Bar", description));
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
 
-        return [.. Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Preconditions.Select(p => p.Condition)];
+        return [.. Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Contract.Preconditions.Select(p => p.Condition)];
     }
 
     private static async Task<IEnumerable<string>> ConvertCompareAsync(PatternList list, string description)
@@ -270,6 +270,6 @@ internal sealed class PatternListTests
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, Method);
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
 
-        return [.. Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Preconditions.Select(p => p.Condition)];
+        return [.. Conversion.ReadOutput().Namespaces[0].Types[0].Methods[0].Contract.Preconditions.Select(p => p.Condition)];
     }
 }

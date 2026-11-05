@@ -86,7 +86,7 @@ internal sealed class ContractDeserializationTests
         const string Signature = "Bar(System.String[]@,System.Int32*[])";
         const string InheritedSignature = "Bar(System.String[0:,0:]@)";
 
-        MethodContract Inherited = ContractBuilder.InheritedMethod(Signature, new FullMethodName("Ns", "IBase", InheritedSignature));
+        MethodContract Inherited = ContractBuilder.InheritedMethod(Signature, new FullMemberName("Ns", "IBase", InheritedSignature));
         AssemblyContract Contract = SampleMembers.FooContract(Inherited);
         string Method = DocumentationBuilder.MethodMember($"{SampleMembers.TypeFullName}.{Signature}", DocumentationBuilder.InheritDocTag($"M:Ns.IBase.{InheritedSignature}"));
 
@@ -105,15 +105,16 @@ internal sealed class ContractDeserializationTests
         const string Description = "Hand made.";
         const string PostCondition = "Result is not null";
         const string Exception = $$"""{"Namespace":"System","TypeName":"{{nameof(ArgumentException)}}"}""";
-        const string Method = $$"""{"Signature":"{{SampleMembers.MethodSignature}}","Preconditions":[{"Condition":"{{Condition}}","Exception":{{Exception}},"Description":"{{Description}}"}],"Postconditions":[{"Condition":"{{PostCondition}}","Description":"{{Description}}"}]}""";
+        const string Contract = $$"""{"Preconditions":[{"Condition":"{{Condition}}","Exception":{{Exception}},"Description":"{{Description}}"}],"Postconditions":[{"Condition":"{{PostCondition}}","Description":"{{Description}}"}]}""";
+        const string Method = $$$"""{"Signature":"{{{SampleMembers.MethodSignature}}}","Contract":{{{Contract}}}}""";
         const string Json = $$"""{"Namespaces":[{"Namespace":"{{SampleMembers.Namespace}}","Types":[{"Signature":"{{SampleMembers.TypeFullName}}","Methods":[{{Method}}]}]}]}""";
 
         MethodContract Expected = new(SampleMembers.MethodSignature,
                                       InheritDoc: null,
-                                      [ContractBuilder.ManualPrecondition(Condition, nameof(ArgumentException), Description)],
-                                      [ContractBuilder.ManualPostcondition(PostCondition, Description)],
-                                      Exceptions: [],
-                                      NoThrow: false);
+                                      new MemberContract([ContractBuilder.ManualPrecondition(Condition, nameof(ArgumentException), Description)],
+                                                         [ContractBuilder.ManualPostcondition(PostCondition, Description)],
+                                                         Exceptions: [],
+                                                         NoThrow: false));
 
         using TestConversion Conversion = TestConversion.FromContractText(Json, ConverterOptions.Empty, SampleMembers.FooType, SampleMembers.BarUnknownMethod);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);

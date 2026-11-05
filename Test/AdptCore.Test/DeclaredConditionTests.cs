@@ -23,8 +23,8 @@ internal sealed class DeclaredConditionTests
         MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Bar.Preconditions, Is.EqualTo([Expected]));
-        Assert.That(Bar.Postconditions, Is.Empty);
+        Assert.That(Bar.Contract.Preconditions, Is.EqualTo([Expected]));
+        Assert.That(Bar.Contract.Postconditions, Is.Empty);
         Assert.That(Bar.InheritDoc, Is.Null);
     }
 
@@ -36,8 +36,8 @@ internal sealed class DeclaredConditionTests
         MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Bar.Preconditions, Is.Empty);
-        Assert.That(Bar.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
+        Assert.That(Bar.Contract.Preconditions, Is.Empty);
+        Assert.That(Bar.Contract.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
     }
 
     [Test]
@@ -53,8 +53,8 @@ internal sealed class DeclaredConditionTests
         MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Bar.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Unescaped, nameof(ArgumentException), Description)]));
-        Assert.That(Bar.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Unescaped, Description)]));
+        Assert.That(Bar.Contract.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Unescaped, nameof(ArgumentException), Description)]));
+        Assert.That(Bar.Contract.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Unescaped, Description)]));
     }
 
     [Test]
@@ -67,8 +67,8 @@ internal sealed class DeclaredConditionTests
         MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Bar.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentException), Description)]));
-        Assert.That(Bar.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
+        Assert.That(Bar.Contract.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentException), Description)]));
+        Assert.That(Bar.Contract.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
     }
 
     [Test]
@@ -83,8 +83,8 @@ internal sealed class DeclaredConditionTests
         MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Bar.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentException), Content)]));
-        Assert.That(Bar.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Content)]));
+        Assert.That(Bar.Contract.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentException), Content)]));
+        Assert.That(Bar.Contract.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Content)]));
     }
 
     [TestCase($"""<precondition cref="{ArgumentCref}" condition="{Condition}"/>""", $"""<postcondition condition="{Condition}"/>""")]
@@ -96,8 +96,8 @@ internal sealed class DeclaredConditionTests
         MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Bar.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentException), string.Empty)]));
-        Assert.That(Bar.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, string.Empty)]));
+        Assert.That(Bar.Contract.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentException), string.Empty)]));
+        Assert.That(Bar.Contract.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, string.Empty)]));
     }
 
     [Test]
@@ -110,8 +110,8 @@ internal sealed class DeclaredConditionTests
         MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Bar.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentException), Description)]));
-        Assert.That(Bar.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
+        Assert.That(Bar.Contract.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentException), Description)]));
+        Assert.That(Bar.Contract.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
     }
 
     [Test]
@@ -128,10 +128,10 @@ internal sealed class DeclaredConditionTests
         MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Bar.Preconditions,
+        Assert.That(Bar.Contract.Preconditions,
                     Is.EqualTo([ContractBuilder.DeclaredPrecondition(SecondCondition, nameof(ArgumentException), Description),
                                 ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentException), Description)]));
-        Assert.That(Bar.Postconditions,
+        Assert.That(Bar.Contract.Postconditions,
                     Is.EqualTo([ContractBuilder.DeclaredPostcondition(SecondCondition, Description), ContractBuilder.DeclaredPostcondition(Condition, Description)]));
     }
 
@@ -144,7 +144,7 @@ internal sealed class DeclaredConditionTests
 
         MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
 
-        Assert.That(Bar.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Unchecked, nameof(ArgumentException), Description)]));
+        Assert.That(Bar.Contract.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Unchecked, nameof(ArgumentException), Description)]));
     }
 
     [TestCase($"""<precondition condition="{Condition}">Text.</precondition>""", "")]
@@ -177,8 +177,8 @@ internal sealed class DeclaredConditionTests
         MethodContract Bar = await ConvertBarAsync(Method).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Bar.Preconditions, Is.Empty);
-        Assert.That(Bar.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
+        Assert.That(Bar.Contract.Preconditions, Is.Empty);
+        Assert.That(Bar.Contract.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
     }
 
     [TestCase($"""<precondition cref="{ArgumentCref}">Text.</precondition>""", "")]

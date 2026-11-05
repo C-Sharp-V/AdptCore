@@ -23,6 +23,7 @@ internal sealed class PrintStatsTests
         string[] Expected =
         [
             "Number of methods: 5.",
+            "Number of properties: 0.",
             "Number of patterns converted: 3.",
             "Number of patterns not converted: 2.",
             "Number of methods for which at least one pattern was converted: 2.",
@@ -50,6 +51,7 @@ internal sealed class PrintStatsTests
         string[] Expected =
         [
             "Number of methods: 1.",
+            "Number of properties: 0.",
             "Number of patterns converted: 1.",
             "Number of patterns not converted: 0.",
             "Number of methods for which at least one pattern was converted: 1.",
@@ -74,6 +76,7 @@ internal sealed class PrintStatsTests
         string[] Expected =
         [
             "Number of methods: 1.",
+            "Number of properties: 0.",
             "Number of patterns converted: 1.",
             "Number of patterns not converted: 0.",
             "Number of methods for which at least one pattern was converted: 1.",
@@ -98,6 +101,7 @@ internal sealed class PrintStatsTests
         string[] Expected =
         [
             "Number of methods: 0.",
+            "Number of properties: 0.",
             "Number of patterns converted: 0.",
             "Number of patterns not converted: 0.",
             "Number of methods for which at least one pattern was converted: 0.",
@@ -120,6 +124,7 @@ internal sealed class PrintStatsTests
         string[] Expected =
         [
             "Number of methods: <0>.",
+            "Number of properties: <0>.",
             "Number of patterns converted: <0>.",
             "Number of patterns not converted: <0>.",
             "Number of methods for which at least one pattern was converted: <0>.",

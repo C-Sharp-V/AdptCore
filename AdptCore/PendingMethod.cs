@@ -7,9 +7,9 @@ internal sealed record PendingMethod
 {
     #region Properties
     /// <summary>
-    /// Gets the location of the implementation method. The default is <see cref="MethodLocation.Empty"/>.
+    /// Gets the location of the implementation method. The default is <see cref="MemberLocation.Empty"/>.
     /// </summary>
-    public MethodLocation Location { get; init; } = MethodLocation.Empty;
+    public MemberLocation Location { get; init; } = MemberLocation.Empty;
 
     /// <summary>
     /// Gets the number of parameters of the implementation method, including the receiver of an instance member. The default is zero.

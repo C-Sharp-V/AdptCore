@@ -19,7 +19,7 @@ internal sealed class NoThrowTests
     public async Task TestNoThrowCreatesContract(string noThrow)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, noThrow);
-        MethodContract Expected = ContractBuilder.Method(SampleMembers.MethodSignature) with { NoThrow = true };
+        MethodContract Expected = ContractBuilder.Method(SampleMembers.MethodSignature, ContractBuilder.Contract() with { NoThrow = true });
 
         MethodContract Bar = await ConvertBarAsync(ContractBuilder.Assembly(), Method).ConfigureAwait(false);
 
@@ -38,9 +38,9 @@ internal sealed class NoThrowTests
         MethodContract Bar = await ConvertBarAsync(ContractBuilder.Assembly(), Method).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Bar.NoThrow, Is.True);
-        Assert.That(Bar.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentNullException), Description)]));
-        Assert.That(Bar.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
+        Assert.That(Bar.Contract.NoThrow, Is.True);
+        Assert.That(Bar.Contract.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentNullException), Description)]));
+        Assert.That(Bar.Contract.Postconditions, Is.EqualTo([ContractBuilder.DeclaredPostcondition(Condition, Description)]));
     }
 
     [TestCase("""<nothrow cref="T:System.Exception"/>""")]
@@ -109,7 +109,7 @@ internal sealed class NoThrowTests
     {
         string Method = MethodMember(SampleMembers.MethodFullName, NoThrowTag);
         AssemblyContract Existing = SampleMembers.FooContract(SampleMembers.BarContract);
-        MethodContract Expected = ContractBuilder.Method(SampleMembers.MethodSignature) with { NoThrow = true };
+        MethodContract Expected = ContractBuilder.Method(SampleMembers.MethodSignature, ContractBuilder.Contract() with { NoThrow = true });
 
         MethodContract Bar = await ConvertBarAsync(Existing, Method).ConfigureAwait(false);
 
@@ -119,7 +119,7 @@ internal sealed class NoThrowTests
     [Test]
     public async Task TestNoThrowWithExistingExceptions()
     {
-        MethodContract Method = ContractBuilder.Method(SampleMembers.MethodSignature) with { Exceptions = [new FullTypeName("System.IO", "IOException")] };
+        MethodContract Method = ContractBuilder.Method(SampleMembers.MethodSignature, ContractBuilder.Contract() with { Exceptions = [new FullTypeName("System.IO", "IOException")] });
         string Documented = MethodMember(SampleMembers.MethodFullName, NoThrowTag);
 
         string[] ErrorList = await ConvertWithErrorsAsync(SampleMembers.FooContract(Method), Documented).ConfigureAwait(false);
@@ -131,20 +131,20 @@ internal sealed class NoThrowTests
     public async Task TestExistingNoThrowKeptWithoutElement()
     {
         string Method = MethodMember(SampleMembers.MethodFullName, Param(SampleMembers.ParamName), PreconditionTag(ArgumentNullCref, Condition, Description));
-        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature) with { NoThrow = true };
+        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature, ContractBuilder.Contract() with { NoThrow = true });
 
         MethodContract Bar = await ConvertBarAsync(SampleMembers.FooContract(Existing), Method).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Bar.NoThrow, Is.True);
-        Assert.That(Bar.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentNullException), Description)]));
+        Assert.That(Bar.Contract.NoThrow, Is.True);
+        Assert.That(Bar.Contract.Preconditions, Is.EqualTo([ContractBuilder.DeclaredPrecondition(Condition, nameof(ArgumentNullException), Description)]));
     }
 
     [Test]
     public async Task TestExistingNoThrowKeptWithoutDocumentedContent()
     {
         string Method = MethodMember(SampleMembers.MethodFullName);
-        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature) with { NoThrow = true };
+        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature, ContractBuilder.Contract() with { NoThrow = true });
 
         MethodContract Bar = await ConvertBarAsync(SampleMembers.FooContract(Existing), Method).ConfigureAwait(false);
 
@@ -157,11 +157,11 @@ internal sealed class NoThrowTests
     public async Task TestExistingNoThrowKeptWithArgumentException(string cref, string description)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, Param(SampleMembers.ParamName), ExceptionTag(cref, description));
-        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature) with { NoThrow = true };
+        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature, ContractBuilder.Contract() with { NoThrow = true });
 
         MethodContract Bar = await ConvertBarAsync(SampleMembers.FooContract(Existing), Method).ConfigureAwait(false);
 
-        Assert.That(Bar.NoThrow, Is.True);
+        Assert.That(Bar.Contract.NoThrow, Is.True);
     }
 
     [TestCase(InvalidOperationCref, Description)]
@@ -174,7 +174,23 @@ internal sealed class NoThrowTests
                                      Param(SampleMembers.ParamName),
                                      ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription),
                                      ExceptionTag(cref, description));
-        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature) with { NoThrow = true };
+        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature, ContractBuilder.Contract() with { NoThrow = true });
+        MethodContract Expected = SampleMembers.BarContract;
+
+        MethodContract Bar = await ConvertBarAsync(SampleMembers.FooContract(Existing), Method).ConfigureAwait(false);
+
+        Assert.That(Bar, Is.EqualTo(Expected));
+    }
+
+    [Test]
+    public async Task TestExistingNoThrowClearedBySeveralExceptions()
+    {
+        string Method = MethodMember(SampleMembers.MethodFullName,
+                                     Param(SampleMembers.ParamName),
+                                     ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription),
+                                     ExceptionTag(InvalidOperationCref, Description),
+                                     ExceptionTag("T:Ns.ArgumentException", Description));
+        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature, ContractBuilder.Contract() with { NoThrow = true });
         MethodContract Expected = SampleMembers.BarContract;
 
         MethodContract Bar = await ConvertBarAsync(SampleMembers.FooContract(Existing), Method).ConfigureAwait(false);
@@ -199,8 +215,8 @@ internal sealed class NoThrowTests
     public async Task TestExistingNoThrowClearedByInheritDoc()
     {
         string Method = MethodMember(SampleMembers.MethodFullName, "<inheritdoc/>");
-        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature) with { NoThrow = true };
-        MethodContract Expected = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, FullMethodName.Empty);
+        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature, ContractBuilder.Contract() with { NoThrow = true });
+        MethodContract Expected = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, FullMemberName.Empty);
 
         MethodContract Bar = await ConvertBarAsync(SampleMembers.FooContract(Existing), Method).ConfigureAwait(false);
 
@@ -222,7 +238,7 @@ internal sealed class NoThrowTests
     {
         string Method = MethodMember(SampleMembers.MethodFullName, PreconditionTag(ArgumentNullCref, Condition, Description));
 
-        string[] InformationList = await ConvertWithDisplayAsync(DeclaredBarContract with { NoThrow = true }, Method).ConfigureAwait(false);
+        string[] InformationList = await ConvertWithDisplayAsync(DeclaredBarContract with { Contract = DeclaredBarContract.Contract with { NoThrow = true } }, Method).ConfigureAwait(false);
 
         Assert.That(InformationList, Is.Empty);
     }
@@ -231,7 +247,7 @@ internal sealed class NoThrowTests
     public async Task TestSkeletonNoThrow()
     {
         string Skeleton = SkeletonMember(RepeatSkeletonName, Param(CountName), NoThrowTag);
-        MethodContract Expected = ContractBuilder.Method(RepeatSignature) with { NoThrow = true };
+        MethodContract Expected = ContractBuilder.Method(RepeatSignature, ContractBuilder.Contract() with { NoThrow = true });
         AssemblyContract ExpectedContract = EContract(Expected);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
@@ -246,7 +262,7 @@ internal sealed class NoThrowTests
     public async Task TestSkeletonDeclaredToThrow()
     {
         string Skeleton = SkeletonMember(RepeatSkeletonName, Param(CountName), ExceptionTag(InvalidOperationCref, Description));
-        MethodContract Existing = ContractBuilder.Method(RepeatSignature) with { NoThrow = true };
+        MethodContract Existing = ContractBuilder.Method(RepeatSignature, ContractBuilder.Contract() with { NoThrow = true });
         AssemblyContract ExpectedContract = EContract(ContractBuilder.Method(RepeatSignature));
 
         using TestConversion Conversion = TestConversion.Create(EContract(Existing), EType, RepeatImplementation, ReceiverMarker, Skeleton);
@@ -261,7 +277,7 @@ internal sealed class NoThrowTests
     public async Task TestSkeletonNoThrowWithExistingExceptions()
     {
         string Skeleton = SkeletonMember(RepeatSkeletonName, Param(CountName), NoThrowTag);
-        MethodContract Existing = ContractBuilder.Method(RepeatSignature) with { Exceptions = [new FullTypeName("System.IO", "IOException")] };
+        MethodContract Existing = ContractBuilder.Method(RepeatSignature, ContractBuilder.Contract() with { Exceptions = [new FullTypeName("System.IO", "IOException")] });
 
         string[] ErrorList = await ConvertWithErrorsAsync(EContract(Existing), EType, RepeatImplementation, ReceiverMarker, Skeleton).ConfigureAwait(false);
 
@@ -295,7 +311,7 @@ internal sealed class NoThrowTests
 
     private static async Task<string[]> ConvertWithDisplayAsync(MethodContract existing, string method)
     {
-        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMembers = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(existing), SampleMembers.FooType, method);
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);

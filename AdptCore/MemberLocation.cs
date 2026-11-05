@@ -3,16 +3,16 @@ namespace CSharpV.Adpt.Core;
 using System.Diagnostics;
 
 /// <summary>
-/// Represents the namespace, type and signature that locate a method in the code contract.
+/// Represents the namespace, type and signature that locate a method or a property in the code contract.
 /// </summary>
 [DebuggerDisplay("{TypeFullName,nq}.{Signature,nq}")]
-internal sealed record MethodLocation
+internal sealed record MemberLocation
 {
     #region Init
     /// <summary>
     /// Gets the location with an empty namespace, type and signature.
     /// </summary>
-    public static MethodLocation Empty { get; } = new();
+    public static MemberLocation Empty { get; } = new();
     #endregion
 
     #region Properties
@@ -32,7 +32,7 @@ internal sealed record MethodLocation
     public string TypeFullName { get; init; } = string.Empty;
 
     /// <summary>
-    /// Gets the method signature. The default is the empty string.
+    /// Gets the method or property signature. The default is the empty string.
     /// </summary>
     public string Signature { get; init; } = string.Empty;
     #endregion

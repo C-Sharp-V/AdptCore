@@ -86,7 +86,7 @@ internal sealed class ExplicitImplementationNameTests
         const string WrittenSignature = "Ns#IFoo<System#String>#Bar(System.String)";
         const string NormalizedSignature = "Ns#IFoo{System#String}#Bar(System.String)";
 
-        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMethods = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMembers = true };
         string Method = MethodMember(Escape($"{SampleMembers.TypeFullName}.{WrittenSignature}"),
                                      Param(SampleMembers.ParamName),
                                      ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
@@ -126,7 +126,7 @@ internal sealed class ExplicitImplementationNameTests
     public async Task TestInheritDocCrefNormalized(string writtenSignature, string normalizedSignature)
     {
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(Escape($"M:Ns.Base.{writtenSignature}")));
-        MethodContract Inherited = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMethodName("Ns", "Base", normalizedSignature));
+        MethodContract Inherited = ContractBuilder.InheritedMethod(SampleMembers.MethodSignature, new FullMemberName("Ns", "Base", normalizedSignature));
         AssemblyContract Expected = SampleMembers.FooContract(Inherited);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);

@@ -37,6 +37,16 @@ internal static class DocumentationBuilder
     public static string MethodMember(string fullName, params IEnumerable<string> children)
         => $"""<member name="M:{fullName}"><summary>Method.</summary>{string.Concat(children)}</member>""";
 
+    public static string PropertyMember(string fullName, params IEnumerable<string> children)
+        => $"""<member name="P:{fullName}"><summary>Property.</summary>{string.Concat(children)}</member>""";
+
+    // Adds the attribute right after the name of the element, as in <nothrow accessor="get"/>.
+    public static string OnAccessor(string accessor, string tag)
+    {
+        int NameEnd = tag.IndexOfAny([' ', '/', '>'], 1);
+        return $"""{tag[..NameEnd]} accessor="{accessor}"{tag[NameEnd..]}""";
+    }
+
     public static string Param(string name)
         => $"""<param name="{name}">Parameter.</param>""";
 

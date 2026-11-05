@@ -57,7 +57,7 @@ public sealed partial class Converter
     private bool MergePendingMethod(ConversionState state, string extensionMemberName, PendingMethod pending, DocumentedMethod skeleton, int skeletonParameterCount)
     {
         bool IsInstanceMember = pending.ParameterCount == skeletonParameterCount + 1;
-        MethodLocation Location = pending.Location;
+        MemberLocation Location = pending.Location;
 
         return !IsInstanceMember && pending.ParameterCount != skeletonParameterCount
             ? ReportError($"Parameter count mismatch between implementation method '{Location.TypeFullName}.{Location.Signature}' and extension member '{extensionMemberName}'.")
@@ -71,7 +71,7 @@ public sealed partial class Converter
 
         // Stryker disable once Linq : the table is not empty, so FirstOrDefault returns the same entry as First.
         (string ExtensionMemberName, List<PendingMethod> PendingList) = state.PendingMethodTable.First();
-        MethodLocation Location = PendingList[0].Location;
+        MemberLocation Location = PendingList[0].Location;
 
         return ReportError($"No extension member '{ExtensionMemberName}' for implementation method '{Location.TypeFullName}.{Location.Signature}'.");
     }
