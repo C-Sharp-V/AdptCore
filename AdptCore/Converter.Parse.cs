@@ -161,6 +161,34 @@ public sealed partial class Converter
         string TypeName = StringFormatHelper.ToTypeName(Parts.Segments.AsSpan());
 
         state.AddDocumentedType(Parts.NamespaceQualifiedName, TypeName, Parts.GenericParameterCount, typeFullName);
+
+        if (!TryParseInvariants(typeFullName, member, out List<Invariant> InvariantList))
+            return false;
+
+        MemberLocation Location = new() { Namespace = Parts.NamespaceQualifiedName, TypeName = TypeName, TypeFullName = typeFullName };
+
+        return MergeType(state, Location, [.. InvariantList]);
+    }
+
+    // Only the <invariant> elements of a type are read: its other contract elements are those of its primary constructor, if any, converted from the method member.
+    private bool TryParseInvariants(string typeFullName, XElement member, out List<Invariant> invariantList)
+    {
+        XElement[] InvariantElementList = [.. member.Elements(InvariantElementName)];
+
+        invariantList = [];
+
+        // The accessor attribute is checked before the other checks of the element.
+        if (!TryParseAccessors(typeFullName, InvariantElementList, isProperty: false, out _))
+            return false;
+
+        foreach (XElement Element in InvariantElementList)
+        {
+            if (!TryParseCondition(typeFullName, Element, InvariantElementName, out string Condition))
+                return false;
+
+            invariantList.Add(new Invariant(Condition, ReadContent(Element).Trim(), ConditionSource.Declared));
+        }
+
         return true;
     }
 
@@ -715,6 +743,7 @@ public sealed partial class Converter
     private const string PreconditionElementName = "precondition";
     private const string PostconditionElementName = "postcondition";
     private const string NoThrowElementName = "nothrow";
+    private const string InvariantElementName = "invariant";
     private const string InheritDocElementName = "inheritdoc";
     private const string NameAttributeName = "name";
     private const string CrefAttributeName = "cref";

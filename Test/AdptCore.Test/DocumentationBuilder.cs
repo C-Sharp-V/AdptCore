@@ -31,8 +31,8 @@ internal static class DocumentationBuilder
     public static MemoryStream CreateStream(params IEnumerable<string> members)
         => Sample.ToStream(Build(members));
 
-    public static string TypeMember(string fullName)
-        => $"""<member name="T:{fullName}"><summary>Type.</summary></member>""";
+    public static string TypeMember(string fullName, params IEnumerable<string> children)
+        => $"""<member name="T:{fullName}"><summary>Type.</summary>{string.Concat(children)}</member>""";
 
     public static string MethodMember(string fullName, params IEnumerable<string> children)
         => $"""<member name="M:{fullName}"><summary>Method.</summary>{string.Concat(children)}</member>""";
@@ -61,6 +61,9 @@ internal static class DocumentationBuilder
 
     public static string PostconditionTag(string condition, string description)
         => $"""<postcondition condition="{EscapeAttribute(condition)}">{description}</postcondition>""";
+
+    public static string InvariantTag(string condition, string description)
+        => $"""<invariant condition="{EscapeAttribute(condition)}">{description}</invariant>""";
 
     // Conditions are C# expressions, which can contain characters that XML escapes in attributes.
     private static string EscapeAttribute(string value)

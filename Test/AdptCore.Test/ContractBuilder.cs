@@ -20,10 +20,13 @@ internal static class ContractBuilder
         => new(name, types);
 
     public static TypeContract Type(string signature, params ImmutableArray<MethodContract> methods)
-        => new(signature, methods, []);
+        => new(signature, [], methods, []);
 
     public static TypeContract TypeWithProperties(string signature, params ImmutableArray<PropertyContract> properties)
-        => new(signature, [], properties);
+        => new(signature, [], [], properties);
+
+    public static TypeContract TypeWithInvariants(string signature, params ImmutableArray<Invariant> invariants)
+        => new(signature, invariants, [], []);
 
     public static MethodContract Method(string signature, params ImmutableArray<Precondition> preconditions)
         => new(signature, InheritDoc: null, Contract(preconditions));
@@ -54,6 +57,12 @@ internal static class ContractBuilder
         => new(condition, description, ConditionSource.Declared);
 
     public static Postcondition ManualPostcondition(string condition, string description)
+        => new(condition, description, ConditionSource.Manual);
+
+    public static Invariant DeclaredInvariant(string condition, string description)
+        => new(condition, description, ConditionSource.Declared);
+
+    public static Invariant ManualInvariant(string condition, string description)
         => new(condition, description, ConditionSource.Manual);
 
     public static MemoryStream ToStream(AssemblyContract contract, JsonSerializerOptions? options = null)

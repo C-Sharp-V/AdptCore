@@ -381,7 +381,7 @@ internal sealed class ExtensionBlockTests
     [Test]
     public async Task TestAlteredMethodMessage()
     {
-        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMembers = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredContracts = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, RepeatSkeleton);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);

@@ -31,9 +31,9 @@ All classes are grouped in the `CSharpV.Adpt.Core` namespace.
 
 ### Versioning
 
-This is the specification of version 5.1 of the core library. It references:
-+ Version 3.0 of the [data model][data-model-spec].
-+ Version 4.0 of the [data model extensions][data-model-extensions-spec].
+This is the specification of version 6.0 of the core library. It references:
++ Version 4.0 of the [data model][data-model-spec].
++ Version 4.1 of the [data model extensions][data-model-extensions-spec].
 
 Version 1.1 adds support for the empty `<inheritdoc/>` element (see the [Method Parsing](#method-parsing) section). It requires version 1.2 of the data model extensions, in which a `MethodContract` object whose `InheritDoc` member is `FullMethodName.Empty` can be valid.
 
@@ -81,10 +81,13 @@ Version 5.0 adds support for properties and indexers, whose contracts are writte
 + An `accessor` attribute on a `<precondition>`, `<postcondition>`, `<exception>` or `<nothrow>` element of a method, which version 4.2 ignores, is now an error, and so is a `<precondition>`, `<postcondition>` or `<nothrow>` element of a static constructor.
 + A `<nothrow>` element is checked per accessor in a property.
 + The `PrintStatsAsync` method sends a new message, the number of properties (see the [Printing Stats](#printing-stats) section).
++ The `DisplayAlteredMethods` property of `ConverterOptions` is renamed `DisplayAlteredMembers`, since it now also reports the property contracts that are added or changed (see the [After Property Merge](#after-property-merge) section).
 
 A documentation file without such elements, and without `P:` members, is converted to the same method contracts as by version 4.2.
 
 Version 5.1 skips the methods and properties whose declaring type is not documented, and the marker types of extension blocks declared in a static class that is not documented, with a warning, instead of reporting an error (see the [Undocumented Declaring Types](#undocumented-declaring-types) section). The other members of the documentation file are converted. The code contract of an undocumented type is kept, with the contracts of its skipped members. It requires no new version of the data model or of the data model extensions. A documentation file or a code contract that is accepted by version 5.0 is still accepted, and converted with the same result.
+
+Version 6.0 adds the `<invariant>` element, which declares an invariant of a type, and writes the invariants of a type to the `Invariants` member of its type contract (see the [Type Parsing](#type-parsing) and [Type Contract Merge](#type-contract-merge) sections). It requires version 4.0 of the data model and version 4.1 of the data model extensions. It breaks compatibility: the `DisplayAlteredMembers` property of `ConverterOptions` is renamed `DisplayAlteredContracts`, since it now also reports the type contracts that are added or whose invariants change, with a message of the form `<namespace>.<type>.` (see the [ConverterOptions Class](#converteroptions-class) and [Type Contract Merge](#type-contract-merge) sections). The messages sent for methods and properties are unchanged. A code contract written by version 5.1 is still deserialized, and its type contracts have no invariants, as specified in [the data model specification][data-model-spec]. A documentation file without `<invariant>` elements and a code contract that are accepted by version 5.1 are still accepted, and converted to the same contracts, serialized according to version 4.0 of the data model. Version 5.1 ignores `<invariant>` elements: a type that has one now gets a type contract with the invariants it declares, even if none of its members has a contract, and an `<invariant>` element of a type that is invalid is now an error. The `<invariant>` elements of methods, properties and marker types are still ignored.
 
 The version number of this specification isn't tied to the version number of the data model and data model extensions. If one of them changes, but the result is not observable as a change in the core library, the version number of the core library specification stays the same. Updating one of the referenced versions alone does not change the version of this specification.
 
@@ -125,7 +128,7 @@ The method creates an instance of the `Converter` class, initializes it with the
 
 This class is public and only contains properties. All properties are set when an instance is created, and cannot be modified later.
 + `Version`: A string that can be the empty string.
-+ `DisplayAlteredMembers`: a boolean value.
++ `DisplayAlteredContracts`: a boolean value.
 + `JsonOptions`: an optional `System.Text.Json.JsonSerializerOptions` object. **This member can be null**.
 + `Patterns`: a `PatternList` object, described in the [Pattern Lists](#pattern-lists) section. Its default value is `PatternList.Empty`. Setting it to `null` throws `ArgumentNullException`.
 + `Culture`: a `System.Globalization.CultureInfo` object, used to format the numbers in the messages sent by `PrintPatternsAsync` and `PrintStatsAsync`. Its default value is `CultureInfo.CurrentCulture`, read when the `ConverterOptions` object is created, not when messages are formatted. Setting it to `null` throws `ArgumentNullException`.
@@ -375,7 +378,7 @@ If deserialization fails an error message is issued and the method exits immedia
 
 The code contract is then checked for validity using the corresponding property defined in the data model extensions. If invalid, an error message is issued and the method exits immediately, returning `false`. A method or property contract whose `InheritDoc` member is `FullMemberName.Empty`, as produced by a previous conversion of an empty `<inheritdoc/>` element, is valid. So is a method or property signature, in the `Signature` member of a method or property contract or in its `InheritDoc` member, with parameters that are arrays, pointers, or passed by reference, or that names a member of a nested type, a static constructor, a conversion operator or an explicit implementation of an interface member. A property contract whose `GetterContract` or `SetterContract` member is `null` is valid, but not one where both are `null`.
 
-A precondition or postcondition without a `Source` member, such as one written by version 1.3 of the library or earlier, is deserialized with `ConditionSource.Manual`, as specified in [the data model specification][data-model-spec]. One whose `Source` member is a number that is not that of a value of `ConditionSource` makes the code contract invalid.
+A precondition or postcondition without a `Source` member, such as one written by version 1.3 of the library or earlier, is deserialized with `ConditionSource.Manual`, as specified in [the data model specification][data-model-spec], and so is an invariant without a `Source` member. A type contract without an `Invariants` member, such as one written by version 5.1 of the library or earlier, is deserialized with an empty collection. A precondition, postcondition or invariant whose `Source` member is a number that is not that of a value of `ConditionSource` makes the code contract invalid.
 
 Next we create several dictionaries. These dictionaries are used to identify types, methods and properties that are no longer documented and should be removed from the code contract.
 
@@ -429,6 +432,7 @@ When the enumeration finds a new `<member>` element, it checks the following:
 + There can be zero or more `<precondition>` child elements.
 + There can be zero or more `<postcondition>` child elements.
 + There can be zero or more `<nothrow>` child elements.
++ There can be zero or more `<invariant>` child elements.
 + There can be zero or more `<inheritdoc>` child elements.
 
 Other children of `<member>` are ignored.
@@ -455,7 +459,23 @@ If the attribute content is the name of a marker type, as defined in the [Extens
   * The type name, obtained from `Segments` using `ToTypeName`.
   * The type parameter count, `GenericParameterCount`, which is the total number of type parameters of the type and of the types that contain it. It is used later to validate method signatures.
 
-`<param>`, `<exception>`, `<precondition>`, `<postcondition>`, `<nothrow>` and `<inheritdoc>` elements are just ignored in this case.
+`<param>`, `<exception>`, `<precondition>`, `<postcondition>`, `<nothrow>` and `<inheritdoc>` elements are just ignored in this case. `<invariant>` elements are checked for validity.
+
+The `<invariant>` element is not part of [Annex D of the C# language definition][csharp-definition-annex-d]. It is a C#V extension, specified in [the analyzer specification][analyzer-spec], and the compiler copies it unchanged to the documentation file. It declares a condition, as a C# boolean expression, that holds for every instance of the type once it is constructed. For example:
+
+```xml
+<invariant condition="!Namespaces.IsDefault">The collection of namespaces is initialized.</invariant>
+```
+
+Validity of `<invariant>`:
++ This element must have no `accessor` attribute, whatever its value. This attribute is only valid in a property (see the [Accessor Attribute](#accessor-attribute) section). This check is made before the other checks of the element.
++ This element must contain a `condition` attribute with value a string. This value, trimmed, must not be the empty string.
+
+Finding an invalid `<invariant>` is an error. Other attributes of this element are ignored.
+
+The declared condition and the declared description of an `<invariant>` element are obtained as for a `<postcondition>` element, as specified in the [Method Parsing](#method-parsing) section: the condition is taken as is, and the description can be the empty string. The type has zero or more declared invariants, obtained from `<invariant>` elements, in the order of the elements.
+
+The library does not check that the type supports invariants: the documentation file does not tell a class or a structure from a static class, an interface, an enum or a delegate, on which the analyzer reports the `<invariant>` element. Nor does it check that the condition only reads state that doesn't change after construction.
 
 The documentation comment of a type with a primary constructor is also the documentation of that constructor, and the compiler writes it twice: for the type, and for the constructor, as a method member named `#ctor`. For example:
 
@@ -470,7 +490,7 @@ The documentation comment of a type with a primary constructor is also the docum
 </member>
 ```
 
-The contract elements of a type are therefore not an error: those of a primary constructor are converted from the method member, and the documentation file does not tell a type with a primary constructor from one without.
+The contract elements of a type are therefore not an error: those of a primary constructor are converted from the method member, and the documentation file does not tell a type with a primary constructor from one without. Conversely, the `<invariant>` elements of the type are also written in the `#ctor` member, where they are ignored, as specified in the [Method Parsing](#method-parsing) section: they are converted from the type member only.
 
 Note that the documentation file does not tell a containing type that has no type parameters from a namespace. The library does not try to, and follows the namespace split of [the data model specification][data-model-spec], *Type Name* section: the type name starts at the first segment that has type parameters, or is the last segment if none does. For example:
 + `T:Ns.Outer.Inner` is processed as type `Inner` in namespace `Ns.Outer`, whether `Outer` is a namespace or a type.
@@ -480,6 +500,24 @@ Note that the documentation file does not tell a containing type that has no typ
 A type declared in the global namespace, such as `T:Program`, does not follow the format, and is therefore an error. Such types are not supported.
 
 With the namespace name and type name extracted, if the namespace is a key in the undocumented type table and the type name exists in the associated list, the type name is removed from the list.
+
+The declared invariants are then merged with the code contract, as specified in the [Type Contract Merge](#type-contract-merge) section.
+
+### Type Contract Merge
+
+We look in the code contract for the namespace and the type as specified in the [Valid Method Parsing](#valid-method-parsing) section, using the namespace name and the type full name of the type member. If there is no match, the namespace code contract and the type code contract are default objects created as specified in the same section.
+
+The `Invariants` member of the type code contract is merged with the declared invariants, as specified in the [Merging Invariants](#merging-invariants) section. This form of merge doesn't fail.
+
+If the type was not a match in the namespace code contract, and the merged `Invariants` member is empty, the type contract is not added to the code contract, and we just loop to consider the next member. A type contract is not created for a type whose documentation has no `<invariant>` element: as in previous versions, it is created when a contract of one of its members is added.
+
+Otherwise, if the type was a match in the namespace code contract, the namespace code contract is updated with the type code contract whose `Invariants` member is the merged list, otherwise this type code contract is added to the list of types for that namespace. We do the same replace-or-add operation for the `NamespaceContract` object, to obtain the updated code contract. The `Methods` and `Properties` members of the type code contract are left untouched: the contracts of the members of the type are merged when their own `<member>` elements are read.
+
+Note that the type contract is updated even when the documentation has no `<invariant>` element: if all `<invariant>` elements are removed from the documentation of a type, the invariants generated from them are removed from its type contract, and the invariants written by hand are kept. Since the search is done in the code contract as updated by previous members, a type documented twice has the declared invariants of its last `<member>` element.
+
+If `DisplayAlteredContracts` is `true` in options, and the type contract was added to the namespace code contract, or its merged `Invariants` member is not equal to the previous one, we send a message to the client with `LogLevel.Information` and the following content verbatim: `<namespace>.<type>.` where `<namespace>` and `<type>` are replaced with the namespace name and the type name of the type member, respectively. Two collections of invariants are equal if they have the same number of items, and the items at the same position are equal, using the equality of the `Invariant` class as specified in [the data model specification][data-model-spec].
+
+We then loop to consider the next member.
 
 ### Method Parsing
 
@@ -537,6 +575,8 @@ Note that an implementation method of an extension block (see the [Extension Blo
 An `<exception>`, `<precondition>`, `<postcondition>` or `<nothrow>` element of a method that has an `accessor` attribute is an error, whatever its value, and including an element that is otherwise ignored. This attribute is only valid in a property (see the [Accessor Attribute](#accessor-attribute) section). This check is made before the other checks of the element.
 
 If the method signature is `#cctor`, a `<precondition>`, `<postcondition>` or `<nothrow>` element is an error: contract elements are not supported on static constructors. `<exception>` elements are allowed. The library does not check other members on which the contract elements are not supported, such as operators and finalizers, since the documentation file does not tell them from ordinary methods.
+
+The `<invariant>` elements of a method are ignored, and are not checked for validity: the compiler writes the `<invariant>` elements of a type with a primary constructor in the `#ctor` member as well (see the [Type Parsing](#type-parsing) section), and the documentation file does not tell this member from another constructor. The same applies to the `<invariant>` elements of a property, of a skeleton member and of a marker type of an extension block, on which the analyzer reports them.
 
 Validity of `<param>`:
 + This element must contain a `name` attribute with value a string.
@@ -720,7 +760,7 @@ If we find a match for the namespace, the current namespace code contract is the
 
 If we find a match for the type, the current type code contract is the `TypeContract` object found in the namespace code contract. Otherwise, it's a default `TypeContract` object created with the following:
 + `Signature` is the current type full name from the parsing result.
-+ `Methods` and `Properties` are empty collections.
++ `Invariants`, `Methods` and `Properties` are empty collections.
 
 If we find a match for the method, the current method code contract is the `MethodContract` object found in the type code contract. Otherwise, it's a default `MethodContract` object created with the following:
 + `Signature` is the method signature from the parsing result.
@@ -757,7 +797,7 @@ Note that the method contract is updated even when the documentation produces no
 + If all `<exception>`, `<precondition>` and `<postcondition>` elements are removed from the documentation of a method, the conditions generated from them are removed from its method contract. If the documentation also had a `<nothrow>` element, `NoThrow` stays `true`, as specified in the [Method Contract Merge](#method-contract-merge) section.
 + If the documentation of a method switches from inherited to explicit, `InheritDoc` is set to `null`.
 
-If `DisplayAlteredMembers` is `true` in options, and the merged method contract was added to the type code contract, or replaced a method contract that is not equal to it, we send a message to the client with `LogLevel.Information` and the following content verbatim: `<namespace>.<type>.<method>.` where `<namespace>`, `<type>` and `<method>` are replaced with the current namespace name, current type name and current method signature, respectively. Equality is that of the `MethodContract` class, as specified in [the data model specification][data-model-spec]. As a consequence, converting the same documentation twice in a row sends no such message the second time.
+If `DisplayAlteredContracts` is `true` in options, and the merged method contract was added to the type code contract, or replaced a method contract that is not equal to it, we send a message to the client with `LogLevel.Information` and the following content verbatim: `<namespace>.<type>.<method>.` where `<namespace>`, `<type>` and `<method>` are replaced with the current namespace name, current type name and current method signature, respectively. Equality is that of the `MethodContract` class, as specified in [the data model specification][data-model-spec]. As a consequence, converting the same documentation twice in a row sends no such message the second time.
 
 We then loop to consider the next member.
 
@@ -873,7 +913,7 @@ If the property was not a match in the type code contract, the documentation is 
 
 Otherwise, if the property was a match in the type code contract, the type code contract is updated with the merged `PropertyContract` object, otherwise this object is added to the list of properties for that type. We do the same replace-or-add operations for the `TypeContract` and `NamespaceContract` objects, to obtain the updated code contract. Since an accessor contract is never set back to `null`, a property contract that was valid remains valid.
 
-If `DisplayAlteredMembers` is `true` in options, and the merged property contract was added to the type code contract, or replaced a property contract that is not equal to it, we send a message to the client as specified in the [After Merge](#after-merge) section, with the current property signature in place of the current method signature. Equality is that of the `PropertyContract` class.
+If `DisplayAlteredContracts` is `true` in options, and the merged property contract was added to the type code contract, or replaced a property contract that is not equal to it, we send a message to the client as specified in the [After Merge](#after-merge) section, with the current property signature in place of the current method signature. Equality is that of the `PropertyContract` class.
 
 We then loop to consider the next member.
 
@@ -975,7 +1015,7 @@ The pending method table maps a string, the name of an extension member, to a li
 
 When a type member is a marker type:
 + There can be zero or one `<param>` child element. More than one is an error. If there is one, it is checked for validity as specified in the [Method Parsing](#method-parsing) section.
-+ `<exception>`, `<nothrow>` and `<inheritdoc>` elements are ignored.
++ `<exception>`, `<nothrow>`, `<invariant>` and `<inheritdoc>` elements are ignored.
 + The grouping type name in the name of the marker type becomes the current grouping type name.
 + The value of the `name` attribute of the `<param>` element becomes the current receiver name. Without a `<param>` element, the current receiver name is the empty string.
 
@@ -1019,7 +1059,7 @@ The parameters of the pending method are the parameters of the skeleton member, 
 
 The exceptions, the declared preconditions, the declared postconditions, whether it is declared not to throw or declared to throw, and the inherited method signature of the pending method are those of the skeleton member. A declared condition is taken as is: it names the receiver with the name used in the source code.
 
-The pending method is then processed as specified in the [Valid Method Parsing](#valid-method-parsing) section, from the search in the code contract onward, using the namespace name, type name, type full name and method signature of the pending method instead of the current values. This includes the [Method Contract Merge](#method-contract-merge) and the [After Merge](#after-merge) sections, except that we don't loop to consider the next member until all pending methods of the list have been processed. In particular, when the skeleton member has explicit documentation, `InheritDoc` is set to `null` in the method contract of the implementation method, and the message sent when `DisplayAlteredMembers` is `true` names the implementation method.
+The pending method is then processed as specified in the [Valid Method Parsing](#valid-method-parsing) section, from the search in the code contract onward, using the namespace name, type name, type full name and method signature of the pending method instead of the current values. This includes the [Method Contract Merge](#method-contract-merge) and the [After Merge](#after-merge) sections, except that we don't loop to consider the next member until all pending methods of the list have been processed. In particular, when the skeleton member has explicit documentation, `InheritDoc` is set to `null` in the method contract of the implementation method, and the message sent when `DisplayAlteredContracts` is `true` names the implementation method.
 
 For example, with known patterns that include `<paramref name="|R|"/> is null.` with the condition `|R| is not null`, `<paramref name="|P1|"/> is null.` with the condition `|P1| is not null`, and `<paramref name="|P1|"/> is negative or zero.` with the condition `|P1| > 0`, the documentation file in the [Documentation File Format](#documentation-file-format) section produces:
 + For `Repeat(System.String,System.Int32)`, the receiver `s` and the parameter `count`, and the preconditions `s is not null` and `count > 0`, from the patterns `<paramref name="|R|"/> is null.` and `<paramref name="|P1|"/> is negative or zero.`.
@@ -1048,7 +1088,7 @@ The undocumented method table is enumerated:
 
 The undocumented property table is enumerated in the same way, and each `PropertyContract` found is removed from the `Properties` list.
 
-After these removal operations any namespace, type, method or property no longer documented should have been removed from the code contract. Types that are documented, but no longer contain any documented methods or properties are not removed, though now the `Methods` and `Properties` collections are empty for them. A type that is not documented, but has a member that was skipped as specified in the [Undocumented Declaring Types](#undocumented-declaring-types) section, is not removed either, and neither is the contract of that member.
+After these removal operations any namespace, type, method or property no longer documented should have been removed from the code contract. Types that are documented, but no longer contain any documented methods or properties are not removed, though now the `Methods` and `Properties` collections are empty for them. Their `Invariants` collection holds the invariants written by hand and those declared in the current documentation, as specified in the [Type Contract Merge](#type-contract-merge) section, and can be empty as well. A type that is not documented, but has a member that was skipped as specified in the [Undocumented Declaring Types](#undocumented-declaring-types) section, is not removed either, and neither is the contract of that member.
 
 The updated code contract is then serialized to JSON format, using the serializer from the `System.Text.Json` namespace and options from the `JsonOptions` member of `ConverterOptions`. The serialized result is written in the `CodeContractOutputStream` stream, then the stream's position is reset to 0. Given the requirements on the output stream, any exception thrown can only be due to an invalid `JsonOptions`, a client error, and is not caught.
 
@@ -1108,6 +1148,21 @@ The rules are those of the [Merging Preconditions](#merging-preconditions) secti
 + The merged list is the list of kept postconditions, followed by the list of generated postconditions, and is returned as is.
 
 Note that the library never generates a postcondition with `ConditionSource.Inferred`. An existing item with this value is nevertheless removed, like one with `ConditionSource.Declared`.
+
+## Merging Invariants
+
+This section describes how invariants that already exist in a type code contract are merged with new ones from `<invariant>` elements found during the parsing of the documentation stream.
+
+The inputs of the merge are:
++ A list of existing `Invariant` items.
++ A list of declared invariants, as specified in the [Type Parsing](#type-parsing) section.
+
+The rules are those of the [Merging Postconditions](#merging-postconditions) section:
++ For each declared invariant, in order, a new `Invariant` object is added to the list of generated invariants. Its `Condition` member is the declared condition, its `Description` member the declared description, and its `Source` member `ConditionSource.Declared`.
++ An existing item is kept if its `Source` member is `ConditionSource.Manual`, and it is not a copy of a generated invariant: its `Condition` and `Description` members do not both match those of a generated invariant.
++ The merged list is the list of kept invariants, followed by the list of generated invariants, and is returned as is.
+
+Note that the library never generates an invariant with `ConditionSource.Inferred`. An existing item with this value is nevertheless removed, like one with `ConditionSource.Declared`.
 
 ## Converting Exceptions To Preconditions
 

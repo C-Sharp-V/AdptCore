@@ -311,7 +311,7 @@ internal sealed class NoThrowTests
 
     private static async Task<string[]> ConvertWithDisplayAsync(MethodContract existing, string method)
     {
-        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMembers = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredContracts = true };
 
         using TestConversion Conversion = TestConversion.Create(Options, SampleMembers.FooContract(existing), SampleMembers.FooType, method);
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);

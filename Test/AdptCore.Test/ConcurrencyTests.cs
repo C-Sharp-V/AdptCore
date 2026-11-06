@@ -35,7 +35,7 @@ internal sealed class ConcurrencyTests
     [Test]
     public async Task TestSharedCallback()
     {
-        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredMembers = true };
+        ConverterOptions Options = new() { Patterns = SamplePatterns.Known, DisplayAlteredContracts = true };
         RecordingCallback Recorder = new();
         bool[] SuccessList = new bool[ConversionCount];
 

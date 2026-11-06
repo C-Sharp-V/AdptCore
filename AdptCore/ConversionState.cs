@@ -232,6 +232,27 @@ internal sealed class ConversionState
         => SetDocumented(UndocumentedPropertyTable, location.Namespace, location.TypeName, location.Signature);
 
     /// <summary>
+    /// Finds the contract of a type, or creates a default one, with no invariant and no member.
+    /// </summary>
+    /// <param name="location">The location of the type, or of one of its members.</param>
+    /// <param name="namespaceContract">The contract of the namespace, found or created.</param>
+    /// <param name="typeContract">The contract of the type, found or created.</param>
+    /// <returns><see langword="true"/> if the type contract is found; otherwise, <see langword="false"/>.</returns>
+    public bool FindType(MemberLocation location, out NamespaceContract namespaceContract, out TypeContract typeContract)
+    {
+        namespaceContract = Contract.Namespaces.FirstOrDefault(p => p.Namespace == location.Namespace) ?? new(location.Namespace, []);
+
+        if (namespaceContract.Types.FirstOrDefault(p => p.Signature == location.TypeFullName) is TypeContract Found)
+        {
+            typeContract = Found;
+            return true;
+        }
+
+        typeContract = new(location.TypeFullName, [], [], []);
+        return false;
+    }
+
+    /// <summary>
     /// Finds the contract of a method, or creates a default one.
     /// </summary>
     /// <param name="location">The location of the method.</param>
@@ -240,7 +261,7 @@ internal sealed class ConversionState
     /// <returns>The contract of the method, found or created.</returns>
     public MethodContract FindMethod(MemberLocation location, out NamespaceContract namespaceContract, out TypeContract typeContract)
     {
-        FindType(location, out namespaceContract, out typeContract);
+        _ = FindType(location, out namespaceContract, out typeContract);
 
         return typeContract.Methods.FirstOrDefault(p => p.Signature == location.Signature)
             ?? new(location.Signature, InheritDoc: null, MemberContract.Empty);
@@ -255,10 +276,22 @@ internal sealed class ConversionState
     /// <returns>The contract of the property, found or created.</returns>
     public PropertyContract FindProperty(MemberLocation location, out NamespaceContract namespaceContract, out TypeContract typeContract)
     {
-        FindType(location, out namespaceContract, out typeContract);
+        _ = FindType(location, out namespaceContract, out typeContract);
 
         return typeContract.Properties.FirstOrDefault(p => p.Signature == location.Signature)
             ?? new(location.Signature, InheritDoc: null, GetterContract: null, SetterContract: null);
+    }
+
+    /// <summary>
+    /// Replaces or adds a type contract, then its namespace contract, in the code contract.
+    /// </summary>
+    /// <param name="namespaceContract">The namespace contract that contains the type.</param>
+    /// <param name="updatedType">The updated type contract.</param>
+    public void ReplaceOrAdd(NamespaceContract namespaceContract, TypeContract updatedType)
+    {
+        NamespaceContract UpdatedNamespace = namespaceContract with { Types = ReplaceOrAdd(namespaceContract.Types, p => p.Signature == updatedType.Signature, updatedType) };
+
+        Contract = Contract with { Namespaces = ReplaceOrAdd(Contract.Namespaces, p => p.Namespace == UpdatedNamespace.Namespace, UpdatedNamespace) };
     }
 
     /// <summary>
@@ -346,19 +379,6 @@ internal sealed class ConversionState
         {
             _ = MemberList.Remove(new FullMemberName(namespaceName, typeName, signature));
         }
-    }
-
-    private void FindType(MemberLocation location, out NamespaceContract namespaceContract, out TypeContract typeContract)
-    {
-        namespaceContract = Contract.Namespaces.FirstOrDefault(p => p.Namespace == location.Namespace) ?? new(location.Namespace, []);
-        typeContract = namespaceContract.Types.FirstOrDefault(p => p.Signature == location.TypeFullName) ?? new(location.TypeFullName, [], []);
-    }
-
-    private void ReplaceOrAdd(NamespaceContract namespaceContract, TypeContract updatedType)
-    {
-        NamespaceContract UpdatedNamespace = namespaceContract with { Types = ReplaceOrAdd(namespaceContract.Types, p => p.Signature == updatedType.Signature, updatedType) };
-
-        Contract = Contract with { Namespaces = ReplaceOrAdd(Contract.Namespaces, p => p.Namespace == UpdatedNamespace.Namespace, UpdatedNamespace) };
     }
 
     // The type and its namespace always exist: parsing only replaces or adds types and namespaces, and each type is listed once.

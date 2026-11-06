@@ -218,7 +218,7 @@ internal sealed class PropertyParsingTests
     public async Task TestAlteredPropertyDisplayed()
     {
         PropertyContract Unchanged = ContractBuilder.Property(ItemSignature, NoThrowContract, NoThrowContract);
-        ConverterOptions Options = new() { DisplayAlteredMembers = true };
+        ConverterOptions Options = new() { DisplayAlteredContracts = true };
         List<string> Members = [SampleMembers.FooType, PropertyMember(CountFullName, ValuePreconditionTag), PropertyMember(ItemFullName, Param(KeyName), NoThrowTag)];
 
         using TestConversion Conversion = TestConversion.Create(Options, FooContract(Unchanged), Members);

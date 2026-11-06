@@ -75,7 +75,7 @@ internal sealed class PropertyMergeTests
         AssemblyContract Existing = SampleMembers.FooContract(SampleMembers.BarContract);
         PropertyContract Count = ContractBuilder.Property(CountSignature, getterContract: null, ValueContract);
         AssemblyContract Expected = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace,
-                                                                                       new TypeContract(SampleMembers.TypeFullName, [SampleMembers.BarContract], [Count])));
+                                                                                       new TypeContract(SampleMembers.TypeFullName, [], [SampleMembers.BarContract], [Count])));
 
         AssemblyContract Output = await ConvertAsync(Existing, SampleMembers.BarMethod, PropertyMember(CountFullName, OnAccessor(Set, ValuePreconditionTag))).ConfigureAwait(false);
 

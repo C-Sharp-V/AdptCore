@@ -127,6 +127,36 @@ internal sealed class ContractDeserializationTests
     }
 
     [Test]
+    public async Task TestInvariantWithoutSourceIsManual()
+    {
+        const string Condition = "Count >= 0";
+        const string Description = "Hand made.";
+        const string Json = $$"""{"Namespaces":[{"Namespace":"{{SampleMembers.Namespace}}","Types":[{"Signature":"{{SampleMembers.TypeFullName}}","Invariants":[{"Condition":"{{Condition}}","Description":"{{Description}}"}]}]}]}""";
+
+        TypeContract Expected = ContractBuilder.TypeWithInvariants(SampleMembers.TypeFullName, ContractBuilder.ManualInvariant(Condition, Description));
+
+        using TestConversion Conversion = TestConversion.FromContractText(Json, ConverterOptions.Empty, SampleMembers.FooType);
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, Expected)).Namespaces));
+    }
+
+    [Test]
+    public async Task TestUndefinedInvariantSourceInvalid()
+    {
+        Invariant Undefined = ContractBuilder.ManualInvariant("Count >= 0", "Hand made.") with { Source = (ConditionSource)7 };
+        AssemblyContract Contract = ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, ContractBuilder.TypeWithInvariants(SampleMembers.TypeFullName, Undefined)));
+
+        using TestConversion Conversion = TestConversion.Create(Contract, SampleMembers.FooType);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo(["The code contract is not valid."]));
+    }
+
+    [Test]
     public async Task TestSourceWrittenAsName()
     {
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, SampleMembers.BarMethod);
