@@ -499,6 +499,7 @@ public sealed partial class Converter
             if ((noThrowAccessors & Covered) is not Accessors.None and Accessors Duplicate)
                 return ReportError($"More than one <{NoThrowElementName}> element{ForAccessor(isProperty, Duplicate)} in '{memberFullName}'.");
 
+            // Stryker disable once Assignment : The guard above ensures the operands never overlap, so | and ^ are equivalent.
             noThrowAccessors |= Covered;
         }
 
