@@ -12,6 +12,7 @@ using static CSharpV.Adpt.Core.Test.SampleProperties;
 internal sealed class PropertyInheritDocTests
 {
     private const string EmptyInheritDocTag = "<inheritdoc/>";
+    private const string ValueNullDescription = """<paramref name="value" /> is null.""";
 
     [Test]
     public async Task TestEmptyInheritDocCreatesBothAccessors()
@@ -103,11 +104,86 @@ internal sealed class PropertyInheritDocTests
     }
 
     [Test]
-    public async Task TestInheritDocMixedWithTags()
+    public async Task TestInheritDocWithAccessorNoThrow()
     {
-        IReadOnlyList<string> ErrorList = await ConvertWithErrorsAsync(ContractBuilder.Assembly(), PropertyMember(CountFullName, OnAccessor(Get, NoThrowTag), EmptyInheritDocTag)).ConfigureAwait(false);
+        AssemblyContract Expected = FooContract(new PropertyContract(CountSignature, FullMemberName.Empty, NoThrowContract, SetterContract: null));
 
-        Assert.That(ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{CountFullName}'."]));
+        AssemblyContract Output = await ConvertAsync(ContractBuilder.Assembly(), PropertyMember(CountFullName, OnAccessor(Get, NoThrowTag), EmptyInheritDocTag)).ConfigureAwait(false);
+
+        Assert.That(Output.Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public async Task TestInheritDocWithThrowingGetter()
+    {
+        AssemblyContract Expected = FooContract(new PropertyContract(CountSignature, FullMemberName.Empty, MayThrowContract, SetterContract: null));
+
+        AssemblyContract Output = await ConvertAsync(ContractBuilder.Assembly(), PropertyMember(CountFullName, EmptyInheritDocTag, OnAccessor(Get, ExceptionTag(InvalidOperationCref, "Unknown.")))).ConfigureAwait(false);
+
+        Assert.That(Output.Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public async Task TestInheritDocValueParamrefNotTrusted()
+    {
+        AssemblyContract Expected = FooContract(new PropertyContract(CountSignature, FullMemberName.Empty, MemberContract.Empty, MemberContract.Empty));
+
+        AssemblyContract Output = await ConvertAsync(ContractBuilder.Assembly(), PropertyMember(CountFullName, EmptyInheritDocTag, OnAccessor(Set, ExceptionTag(ArgumentNullCref, ValueNullDescription)))).ConfigureAwait(false);
+
+        Assert.That(Output.Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public async Task TestInheritDocValueNamedByParam()
+    {
+        MemberContract ValueNull = ContractBuilder.Contract(ContractBuilder.Precondition("value is not null", nameof(ArgumentNullException), ValueNullDescription));
+        AssemblyContract Expected = FooContract(new PropertyContract(ItemSignature, FullMemberName.Empty, ValueNull, ValueNull));
+
+        AssemblyContract Output = await ConvertAsync(ContractBuilder.Assembly(), PropertyMember(ItemFullName, EmptyInheritDocTag, Param("value"), ExceptionTag(ArgumentNullCref, ValueNullDescription))).ConfigureAwait(false);
+
+        Assert.That(Output.Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public async Task TestInheritDocIndexerParamrefTrusted()
+    {
+        MemberContract KeyNull = ContractBuilder.Contract(KeyNullPrecondition);
+        FullMemberName Inherited = new("Ns", "IBase", ItemSignature);
+        AssemblyContract Expected = FooContract(new PropertyContract(ItemSignature, Inherited, KeyNull, KeyNull));
+
+        AssemblyContract Output = await ConvertAsync(ContractBuilder.Assembly(), PropertyMember(ItemFullName, InheritDocTag($"P:Ns.IBase.{ItemSignature}"), ExceptionTag(ArgumentNullCref, KeyNullDescription))).ConfigureAwait(false);
+
+        Assert.That(Output.Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public async Task TestInheritDocKeepsHandWrittenCondition()
+    {
+        Precondition Manual = ContractBuilder.ManualPrecondition("value < 100", nameof(ArgumentOutOfRangeException), "Hand made.");
+        PropertyContract Existing = ContractBuilder.Property(CountSignature, getterContract: null, ContractBuilder.Contract(Manual, ValuePrecondition));
+        AssemblyContract Expected = FooContract(new PropertyContract(CountSignature, FullMemberName.Empty, GetterContract: null, ContractBuilder.Contract(Manual)));
+
+        AssemblyContract Output = await ConvertAsync(FooContract(Existing), PropertyMember(CountFullName, EmptyInheritDocTag)).ConfigureAwait(false);
+
+        Assert.That(Output.Namespaces, Is.EqualTo(Expected.Namespaces));
+    }
+
+    [Test]
+    public async Task TestInheritDocOfNonPropertyWithLocalElement()
+    {
+        const string Cref = "M:Ns.IBase.GetCount";
+
+        IReadOnlyList<string> ErrorList = await ConvertWithErrorsAsync(ContractBuilder.Assembly(), PropertyMember(CountFullName, InheritDocTag(Cref), OnAccessor(Get, NoThrowTag))).ConfigureAwait(false);
+
+        Assert.That(ErrorList, Is.EqualTo([$"<inheritdoc> cref '{Cref}' mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{CountFullName}'."]));
+    }
+
+    [Test]
+    public async Task TestExplicitThrowingGetterCreatesNoContract()
+    {
+        AssemblyContract Output = await ConvertAsync(ContractBuilder.Assembly(), PropertyMember(CountFullName, OnAccessor(Get, ExceptionTag(InvalidOperationCref, "Unknown.")))).ConfigureAwait(false);
+
+        Assert.That(Output.Namespaces, Is.Empty);
     }
 
     [Test]

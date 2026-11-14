@@ -225,7 +225,8 @@ internal sealed class MethodParsingTests
                                      Param(SampleMembers.ParamName),
                                      ExceptionTag(ignoredCref, SampleMembers.NullDescription),
                                      ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription));
-        AssemblyContract Expected = SampleMembers.FooContract(SampleMembers.BarContract);
+        MethodContract Bar = SampleMembers.BarContract;
+        AssemblyContract Expected = SampleMembers.FooContract(Bar with { Contract = Bar.Contract with { ThrowBehavior = ThrowBehavior.MayThrow } });
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);

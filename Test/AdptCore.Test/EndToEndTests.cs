@@ -69,6 +69,7 @@ internal sealed class EndToEndTests
         [
             "Sample.Text.TextBuffer.#ctor(System.String).",
             "Sample.Text.TextBuffer.Copy(System.String,System.Int32,System.Int32).",
+            "Sample.Text.TextBuffer.Close.",
             "Sample.Text.TextBuffer.SetClass(System.String).",
             "Sample.Text.TextBuffer.op_Addition(Sample.Text.TextBuffer,Sample.Text.TextBuffer).",
             "Sample.Text.TextBuffer.Enumerator.Reset(System.Int32).",

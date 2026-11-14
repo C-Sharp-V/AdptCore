@@ -76,7 +76,7 @@ internal sealed class PostconditionMergeTests
                                  new MemberContract([SampleMembers.NullPrecondition],
                                                     [ContractBuilder.DeclaredPostcondition(Condition, Description)],
                                                     Exceptions: [],
-                                                    NoThrow: false));
+                                                    ThrowBehavior.Unspecified));
         AssemblyContract Expected = SampleMembers.FooContract(Bar);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
@@ -95,7 +95,7 @@ internal sealed class PostconditionMergeTests
                                  new MemberContract(Preconditions: [],
                                                     [ContractBuilder.DeclaredPostcondition(Condition, Description)],
                                                     Exceptions: [],
-                                                    NoThrow: false));
+                                                    ThrowBehavior.Unspecified));
         AssemblyContract Expected = SampleMembers.FooContract(Bar);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, BarWithPostcondition());
@@ -111,7 +111,7 @@ internal sealed class PostconditionMergeTests
 
     private static async Task<ImmutableArray<Postcondition>> MergeBarAsync(string method, params ImmutableArray<Postcondition> existing)
     {
-        MethodContract Bar = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], existing, Exceptions: [], NoThrow: false));
+        MethodContract Bar = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], existing, Exceptions: [], ThrowBehavior.Unspecified));
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(Bar), SampleMembers.FooType, method);
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);

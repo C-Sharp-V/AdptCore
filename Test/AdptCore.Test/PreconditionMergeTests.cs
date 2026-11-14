@@ -183,7 +183,7 @@ internal sealed class PreconditionMergeTests
     {
         Postcondition Post = ContractBuilder.ManualPostcondition("result is not null", "Post.");
         FullTypeName Thrown = new("System", nameof(InvalidOperationException));
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], [Post], [Thrown], NoThrow: false));
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], [Post], [Thrown], ThrowBehavior.Unspecified));
         AssemblyContract Expected = SampleMembers.FooContract(Existing with { Contract = Existing.Contract with { Preconditions = [SampleMembers.NullPrecondition] } });
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(Existing), SampleMembers.FooType, SampleMembers.BarMethod);
@@ -197,7 +197,7 @@ internal sealed class PreconditionMergeTests
     [Test]
     public async Task TestNoThrowKept()
     {
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: true));
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], Postconditions: [], Exceptions: [], ThrowBehavior.NoThrow));
         AssemblyContract Expected = SampleMembers.FooContract(Existing with { Contract = Existing.Contract with { Preconditions = [SampleMembers.NullPrecondition] } });
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(Existing), SampleMembers.FooType, SampleMembers.BarMethod);

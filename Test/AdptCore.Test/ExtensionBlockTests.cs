@@ -601,7 +601,7 @@ internal sealed class ExtensionBlockTests
                                     new MemberContract([CountPrecondition, ContractBuilder.DeclaredPrecondition(ReceiverCondition, nameof(ArgumentException), ReceiverDescription)],
                                                        [ContractBuilder.DeclaredPostcondition(ResultCondition, ResultDescription)],
                                                        Exceptions: [],
-                                                       NoThrow: false));
+                                                       ThrowBehavior.Unspecified));
         AssemblyContract Expected = EContract(Repeat);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), EType, RepeatImplementation, ReceiverMarker, Skeleton);
@@ -738,7 +738,7 @@ internal sealed class ExtensionBlockTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{AccessorFullName}'."]));
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> cref 'P:{TypeFullName}.{Grouping}.Len' mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{AccessorFullName}'."]));
     }
 
     [TestCase($"{TypeFullName}.{Grouping}")]

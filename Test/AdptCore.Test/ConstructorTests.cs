@@ -22,7 +22,7 @@ internal sealed class ConstructorTests
         string Precondition = PreconditionTag(ArgumentOutOfRangeCref, CountCondition, CountDescription);
         string Type = $"""<member name="T:{SampleMembers.TypeFullName}"><param name="count">Count.</param>{Precondition}{NoThrowTag}</member>""";
         string Constructor = MethodMember($"{SampleMembers.TypeFullName}.{ConstructorSignature}", Param("count"), Precondition, NoThrowTag);
-        MemberContract Contract = ContractBuilder.Contract(ContractBuilder.DeclaredPrecondition(CountCondition, nameof(ArgumentOutOfRangeException), CountDescription)) with { NoThrow = true };
+        MemberContract Contract = ContractBuilder.Contract(ContractBuilder.DeclaredPrecondition(CountCondition, nameof(ArgumentOutOfRangeException), CountDescription)) with { ThrowBehavior = ThrowBehavior.NoThrow };
         AssemblyContract Expected = SampleMembers.FooContract(ContractBuilder.Method(ConstructorSignature, Contract));
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), Type, Constructor);

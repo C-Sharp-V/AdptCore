@@ -114,7 +114,7 @@ internal sealed class ContractDeserializationTests
                                       new MemberContract([ContractBuilder.ManualPrecondition(Condition, nameof(ArgumentException), Description)],
                                                          [ContractBuilder.ManualPostcondition(PostCondition, Description)],
                                                          Exceptions: [],
-                                                         NoThrow: false));
+                                                         ThrowBehavior.Unspecified));
 
         using TestConversion Conversion = TestConversion.FromContractText(Json, ConverterOptions.Empty, SampleMembers.FooType, SampleMembers.BarUnknownMethod);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);

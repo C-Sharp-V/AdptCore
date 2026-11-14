@@ -38,7 +38,7 @@ internal static class ContractBuilder
         => new(signature, inheritDoc, MemberContract.Empty);
 
     public static MemberContract Contract(params ImmutableArray<Precondition> preconditions)
-        => new(preconditions, Postconditions: [], Exceptions: [], NoThrow: false);
+        => new(preconditions, Postconditions: [], Exceptions: [], ThrowBehavior.Unspecified);
 
     public static PropertyContract Property(string signature, MemberContract? getterContract, MemberContract? setterContract)
         => new(signature, InheritDoc: null, getterContract, setterContract);

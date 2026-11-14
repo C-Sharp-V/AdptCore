@@ -36,10 +36,10 @@ internal sealed class PropertyMergeTests
     }
 
     [Test]
-    public async Task TestNoThrowClearedPerAccessor()
+    public async Task TestNoThrowReplacedPerAccessor()
     {
         PropertyContract Existing = ContractBuilder.Property(CountSignature, NoThrowContract, NoThrowContract);
-        AssemblyContract Expected = FooContract(ContractBuilder.Property(CountSignature, MemberContract.Empty, NoThrowContract));
+        AssemblyContract Expected = FooContract(ContractBuilder.Property(CountSignature, MayThrowContract, NoThrowContract));
 
         AssemblyContract Output = await ConvertAsync(FooContract(Existing), PropertyMember(CountFullName, OnAccessor(Get, ExceptionTag(InvalidOperationCref, "Unknown.")))).ConfigureAwait(false);
 

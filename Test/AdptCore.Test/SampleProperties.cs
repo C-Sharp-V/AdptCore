@@ -38,7 +38,9 @@ internal static class SampleProperties
 
     public static MemberContract ResultContract => MemberContract.Empty with { Postconditions = [ResultPostcondition] };
 
-    public static MemberContract NoThrowContract => MemberContract.Empty with { NoThrow = true };
+    public static MemberContract NoThrowContract => MemberContract.Empty with { ThrowBehavior = ThrowBehavior.NoThrow };
+
+    public static MemberContract MayThrowContract => MemberContract.Empty with { ThrowBehavior = ThrowBehavior.MayThrow };
 
     public static AssemblyContract FooContract(params ImmutableArray<PropertyContract> properties)
         => ContractBuilder.Assembly(ContractBuilder.Namespace(SampleMembers.Namespace, ContractBuilder.TypeWithProperties(SampleMembers.TypeFullName, properties)));

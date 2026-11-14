@@ -7,10 +7,7 @@ internal static class Sample
 {
     public static T CreateNull<T>()
         where T : class
-    {
-        T[] Holder = new T[1];
-        return Holder[0];
-    }
+        => null!;
 
     public static MemoryStream ToStream(string text)
         => new(Utf8NoBom.GetBytes(text));

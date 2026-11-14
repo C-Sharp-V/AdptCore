@@ -327,7 +327,7 @@ public sealed partial class Converter
         XElement[] InheritDocList = [.. member.Elements(InheritDocElementName)];
 
         if (!TryParseContractElements(methodFullName, member, isProperty: false, out DocumentedContent Content) ||
-            !TryParseInheritDoc(methodFullName, InheritDocList, CountExplicitElements(member), typeFullName, isExtensionCrefAllowed, out DocumentedMethod Inherited))
+            !TryParseInheritDoc(methodFullName, InheritDocList, HasLocalElement(member), typeFullName, isExtensionCrefAllowed, out DocumentedMethod Inherited))
         {
             return false;
         }
@@ -353,7 +353,7 @@ public sealed partial class Converter
         XElement[] InheritDocList = [.. member.Elements(InheritDocElementName)];
 
         if (!TryParseContractElements(propertyFullName, member, isProperty: true, out DocumentedContent Content) ||
-            !TryParsePropertyInheritDoc(propertyFullName, InheritDocList, CountExplicitElements(member), typeFullName, out DocumentedProperty Inherited))
+            !TryParsePropertyInheritDoc(propertyFullName, InheritDocList, HasLocalElement(member), typeFullName, out DocumentedProperty Inherited))
         {
             return false;
         }
@@ -362,8 +362,8 @@ public sealed partial class Converter
         return true;
     }
 
-    private static int CountExplicitElements(XElement member)
-        => member.Elements().Count(p => ExplicitElementNameList.Contains(p.Name));
+    private static bool HasLocalElement(XElement member)
+        => member.Elements().Any(p => LocalElementNameList.Contains(p.Name));
 
     private static bool HasConditionElement(XElement member)
         => member.Elements().Any(p => ConditionElementNameList.Contains(p.Name));
@@ -621,11 +621,11 @@ public sealed partial class Converter
         return true;
     }
 
-    private bool TryParseInheritDoc(string methodFullName, XElement[] inheritDocList, int explicitElementCount, string typeFullName, bool isExtensionCrefAllowed, out DocumentedMethod inherited)
+    private bool TryParseInheritDoc(string methodFullName, XElement[] inheritDocList, bool hasLocalElement, string typeFullName, bool isExtensionCrefAllowed, out DocumentedMethod inherited)
     {
         inherited = DocumentedMethod.Empty;
 
-        if (!TryGetInheritDoc(methodFullName, inheritDocList, explicitElementCount, out XElement? InheritDoc))
+        if (!TryGetInheritDoc(methodFullName, inheritDocList, out XElement? InheritDoc))
             return false;
 
         if (InheritDoc is null)
@@ -642,16 +642,20 @@ public sealed partial class Converter
 
         if (IsExtensionCref(Cref, PropertyPrefix, typeFullName) || IsExtensionCref(Cref, MethodPrefix, typeFullName))
         {
-            return isExtensionCrefAllowed
-                ? TryParseExtensionInheritDoc(methodFullName, Cref, typeFullName, out inherited)
-                : ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{methodFullName}'.");
+            if (!isExtensionCrefAllowed)
+                return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{methodFullName}'.");
+
+            // The compiler writes the documentation of an implementation method or of an extension property accessor itself, with no local element.
+            return TryParseExtensionInheritDoc(methodFullName, Cref, typeFullName, out inherited) &&
+                   (!hasLocalElement || ReportMixedInheritDoc(Cref, methodFullName));
         }
 
         // A method contract cannot inherit the contract of a member that is not a method, such as a property, whose contract is made of one contract per accessor.
+        // The method is skipped, so a local contract would be lost.
         if (IsOtherMemberCref(Cref, MethodPrefix))
         {
             inherited = new DocumentedMethod { IsInheritedFromNonMethod = true };
-            return true;
+            return !hasLocalElement || ReportMixedInheritDoc(Cref, methodFullName);
         }
 
         if (!TryParseInheritedMember(Cref, MethodPrefix, out FullMemberName InheritedMethod))
@@ -661,11 +665,11 @@ public sealed partial class Converter
         return true;
     }
 
-    private bool TryParsePropertyInheritDoc(string propertyFullName, XElement[] inheritDocList, int explicitElementCount, string typeFullName, out DocumentedProperty inherited)
+    private bool TryParsePropertyInheritDoc(string propertyFullName, XElement[] inheritDocList, bool hasLocalElement, string typeFullName, out DocumentedProperty inherited)
     {
         inherited = DocumentedProperty.Empty;
 
-        if (!TryGetInheritDoc(propertyFullName, inheritDocList, explicitElementCount, out XElement? InheritDoc))
+        if (!TryGetInheritDoc(propertyFullName, inheritDocList, out XElement? InheritDoc))
             return false;
 
         if (InheritDoc is null)
@@ -685,10 +689,11 @@ public sealed partial class Converter
             return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{propertyFullName}'.");
 
         // A property contract cannot inherit the contract of a member that is not a property, such as a method, which has a single contract.
+        // The property is skipped, so a local contract would be lost.
         if (IsOtherMemberCref(Cref, PropertyPrefix))
         {
             inherited = new DocumentedProperty { IsInheritedFromNonProperty = true };
-            return true;
+            return !hasLocalElement || ReportMixedInheritDoc(Cref, propertyFullName);
         }
 
         if (!TryParseInheritedMember(Cref, PropertyPrefix, out FullMemberName InheritedProperty))
@@ -699,7 +704,7 @@ public sealed partial class Converter
     }
 
     // Upon success, the element is null if the member has no <inheritdoc> element.
-    private bool TryGetInheritDoc(string memberFullName, XElement[] inheritDocList, int explicitElementCount, out XElement? inheritDoc)
+    private bool TryGetInheritDoc(string memberFullName, XElement[] inheritDocList, out XElement? inheritDoc)
     {
         inheritDoc = null;
 
@@ -709,12 +714,12 @@ public sealed partial class Converter
         if (inheritDocList.Length > 1)
             return ReportError($"More than one <inheritdoc> element in '{memberFullName}'.");
 
-        if (explicitElementCount > 0)
-            return ReportError($"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{memberFullName}'.");
-
         inheritDoc = inheritDocList[0];
         return true;
     }
+
+    private bool ReportMixedInheritDoc(string cref, string memberFullName)
+        => ReportError($"<inheritdoc> cref '{cref}' mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{memberFullName}'.");
 
     private static bool TryParseInheritedMember(string cref, string prefix, out FullMemberName inheritedMember)
     {
@@ -766,6 +771,6 @@ public sealed partial class Converter
 
     private static readonly string[] MemberPrefixList = [MethodPrefix, PropertyPrefix, TypePrefix, FieldPrefix, EventPrefix];
     private static readonly XName[] ConditionElementNameList = [PreconditionElementName, PostconditionElementName, NoThrowElementName];
-    private static readonly XName[] ExplicitElementNameList = [ParamElementName, ExceptionElementName, .. ConditionElementNameList];
+    private static readonly XName[] LocalElementNameList = [ParamElementName, ExceptionElementName, .. ConditionElementNameList];
     private static readonly XmlReaderSettings ReaderSettings = new() { Async = true, DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
 }

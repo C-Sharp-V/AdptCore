@@ -59,13 +59,13 @@ internal sealed class InheritDocTests
     }
 
     [Test]
-    public async Task TestInheritDocReplacesExplicitContract()
+    public async Task TestInheritDocKeepsHandWrittenConditions()
     {
         Postcondition Post = ContractBuilder.ManualPostcondition("text.Length > 0", "Post.");
         FullTypeName Thrown = new("System", nameof(InvalidOperationException));
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract([SampleMembers.NullPrecondition], [Post], [Thrown], NoThrow: false));
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract([SampleMembers.NullPrecondition], [Post], [Thrown], ThrowBehavior.Unspecified));
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(BaseCref));
-        AssemblyContract Expected = SampleMembers.FooContract(InheritedBar());
+        AssemblyContract Expected = SampleMembers.FooContract(InheritedBar() with { Contract = new MemberContract(Preconditions: [], [Post], [Thrown], ThrowBehavior.Unspecified) });
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(Existing), SampleMembers.FooType, Method);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -76,11 +76,12 @@ internal sealed class InheritDocTests
     }
 
     [Test]
-    public async Task TestInheritDocResetsNoThrow()
+    public async Task TestInheritDocKeepsNoThrow()
     {
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: true));
+        MemberContract NoThrowContract = MemberContract.Empty with { ThrowBehavior = ThrowBehavior.NoThrow };
+        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature, NoThrowContract);
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(BaseCref));
-        AssemblyContract Expected = SampleMembers.FooContract(InheritedBar());
+        AssemblyContract Expected = SampleMembers.FooContract(InheritedBar() with { Contract = NoThrowContract });
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(Existing), SampleMembers.FooType, Method);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -115,22 +116,6 @@ internal sealed class InheritDocTests
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
         Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"More than one <inheritdoc> element in '{SampleMembers.MethodFullName}'."]));
-    }
-
-    [TestCase($"""<param name="{SampleMembers.ParamName}">Parameter.</param>""")]
-    [TestCase($"""<exception cref="{ArgumentNullCref}">{SampleMembers.NullDescription}</exception>""")]
-    [TestCase($"""<exception cref="{InvalidOperationCref}">Ignored type.</exception>""")]
-    [TestCase($"""<precondition cref="{ArgumentNullCref}" condition="text is not null">Declared.</precondition>""")]
-    [TestCase("""<postcondition condition="Result is not null">Declared.</postcondition>""")]
-    public async Task TestInheritDocWithOtherChild(string otherChild)
-    {
-        string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(BaseCref), otherChild);
-
-        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
-
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{SampleMembers.MethodFullName}'."]));
     }
 
     [TestCase("""<inheritdoc cref=""/>""", "")]
@@ -172,13 +157,13 @@ internal sealed class InheritDocTests
     }
 
     [Test]
-    public async Task TestEmptyInheritDocReplacesExplicitContract()
+    public async Task TestEmptyInheritDocKeepsHandWrittenConditions()
     {
         Postcondition Post = ContractBuilder.ManualPostcondition("text.Length > 0", "Post.");
         FullTypeName Thrown = new("System", nameof(InvalidOperationException));
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract([SampleMembers.NullPrecondition], [Post], [Thrown], NoThrow: false));
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract([SampleMembers.NullPrecondition], [Post], [Thrown], ThrowBehavior.Unspecified));
         string Method = MethodMember(SampleMembers.MethodFullName, EmptyInheritDocTag);
-        AssemblyContract Expected = SampleMembers.FooContract(EmptyInheritedBar());
+        AssemblyContract Expected = SampleMembers.FooContract(EmptyInheritedBar() with { Contract = new MemberContract(Preconditions: [], [Post], [Thrown], ThrowBehavior.Unspecified) });
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(Existing), SampleMembers.FooType, Method);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -189,11 +174,12 @@ internal sealed class InheritDocTests
     }
 
     [Test]
-    public async Task TestEmptyInheritDocResetsNoThrow()
+    public async Task TestEmptyInheritDocKeepsNoThrow()
     {
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract(Preconditions: [], Postconditions: [], Exceptions: [], NoThrow: true));
+        MemberContract NoThrowContract = MemberContract.Empty with { ThrowBehavior = ThrowBehavior.NoThrow };
+        MethodContract Existing = ContractBuilder.Method(SampleMembers.MethodSignature, NoThrowContract);
         string Method = MethodMember(SampleMembers.MethodFullName, EmptyInheritDocTag);
-        AssemblyContract Expected = SampleMembers.FooContract(EmptyInheritedBar());
+        AssemblyContract Expected = SampleMembers.FooContract(EmptyInheritedBar() with { Contract = NoThrowContract });
 
         using TestConversion Conversion = TestConversion.Create(SampleMembers.FooContract(Existing), SampleMembers.FooType, Method);
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
@@ -287,18 +273,6 @@ internal sealed class InheritDocTests
     }
 
     [Test]
-    public async Task TestEmptyInheritDocWithOtherChild()
-    {
-        string Method = MethodMember(SampleMembers.MethodFullName, EmptyInheritDocTag, $"""<param name="{SampleMembers.ParamName}">Parameter.</param>""");
-
-        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
-
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{SampleMembers.MethodFullName}'."]));
-    }
-
-    [Test]
     public async Task TestExplicitReplacesInheritDoc()
     {
         AssemblyContract Contract = SampleMembers.FooContract(InheritedBar());
@@ -385,7 +359,7 @@ internal sealed class InheritDocTests
         Precondition HandMade = ContractBuilder.ManualPrecondition("text.Length > 0", nameof(ArgumentException), "Hand made.");
         Postcondition Post = ContractBuilder.ManualPostcondition("Result is not null", "Post.");
         FullTypeName Thrown = new("System", nameof(InvalidOperationException));
-        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract([SampleMembers.NullPrecondition, HandMade], [Post], [Thrown], NoThrow: false));
+        MethodContract Existing = new(SampleMembers.MethodSignature, InheritDoc: null, new MemberContract([SampleMembers.NullPrecondition, HandMade], [Post], [Thrown], ThrowBehavior.Unspecified));
         AssemblyContract Contract = SampleMembers.FooContract(Existing);
         string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(PropertyCref));
 
@@ -427,16 +401,21 @@ internal sealed class InheritDocTests
         Assert.That(Conversion.ReadOutput().Namespaces, Is.EqualTo(Expected.Namespaces));
     }
 
-    [Test]
-    public async Task TestNonMethodInheritDocWithOtherChild()
+    [TestCase($"""<param name="{SampleMembers.ParamName}">Parameter.</param>""")]
+    [TestCase($"""<exception cref="{ArgumentNullCref}">{SampleMembers.NullDescription}</exception>""")]
+    [TestCase($"""<exception cref="{InvalidOperationCref}">Ignored type.</exception>""")]
+    [TestCase($"""<precondition cref="{ArgumentNullCref}" condition="text is not null">Declared.</precondition>""")]
+    [TestCase("""<postcondition condition="Result is not null">Declared.</postcondition>""")]
+    [TestCase(NoThrowTag)]
+    public async Task TestNonMethodInheritDocWithLocalElement(string localElement)
     {
-        string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(PropertyCref), Param(SampleMembers.ParamName));
+        string Method = MethodMember(SampleMembers.MethodFullName, InheritDocTag(PropertyCref), localElement);
 
         using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(), SampleMembers.FooType, Method);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.False);
-        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{SampleMembers.MethodFullName}'."]));
+        Assert.That(Conversion.Recorder.ErrorList, Is.EqualTo([$"<inheritdoc> cref '{PropertyCref}' mixed with <param>, <exception>, <precondition>, <postcondition> or <nothrow> elements in '{SampleMembers.MethodFullName}'."]));
     }
 
     [Test]

@@ -53,7 +53,7 @@ internal sealed class PropertyParsingTests
                                       OnAccessor(Set, NoThrowTag));
         string Item = PropertyMember(ItemFullName, Param(KeyName), ExceptionTag(ArgumentNullCref, KeyNullDescription));
         MemberContract ItemContract = ContractBuilder.Contract(KeyNullPrecondition);
-        AssemblyContract Expected = FooContract(ContractBuilder.Property(CountSignature, getterContract: null, ValueContract with { NoThrow = true }),
+        AssemblyContract Expected = FooContract(ContractBuilder.Property(CountSignature, getterContract: null, ValueContract with { ThrowBehavior = ThrowBehavior.NoThrow }),
                                                 ContractBuilder.Property(ItemSignature, ItemContract, ItemContract));
 
         AssemblyContract Output = await ConvertAsync(ContractBuilder.Assembly(), Count, Item).ConfigureAwait(false);

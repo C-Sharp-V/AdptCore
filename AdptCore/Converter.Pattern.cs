@@ -12,9 +12,16 @@ using CSharpV.Models;
 /// </content>
 public sealed partial class Converter
 {
-    private bool TryConvertException(ImmutableArray<string> parameters, string receiver, DocumentedException exception, out Precondition precondition)
+    // The <param> elements of an inherited member are not in the documentation file, but the compiler checks the name of each <paramref> element with warning CS1734.
+    // The receiver name still names the receiver, and value names the implicit parameter of a setter, unless a <param> element has the same name.
+    private static Func<string, bool> GetParameterPredicate(ImmutableArray<string> parameters, string receiver, bool isInherited, bool isProperty)
+        => isInherited
+            ? p => parameters.Contains(p) || (IdentifierHelper.IsValidIdentifier(p) && p != receiver && !(isProperty && p == ValueParameterName))
+            : parameters.Contains;
+
+    private bool TryConvertException(Func<string, bool> isParameter, string receiver, DocumentedException exception, out Precondition precondition)
     {
-        string Pattern = PatternNormalizer.ToPattern(exception.Description, parameters.Contains, receiver, out List<string> ReferencedParameterList);
+        string Pattern = PatternNormalizer.ToPattern(exception.Description, isParameter, receiver, out List<string> ReferencedParameterList);
 
         precondition = Precondition.Empty;
         RecordPattern(Pattern);
@@ -57,6 +64,8 @@ public sealed partial class Converter
         Debug.Assert(parameterName.Length > 0, "The parameter or receiver name is never empty.");
         return KeywordSet.Contains(parameterName) ? $"@{parameterName}" : parameterName;
     }
+
+    private const string ValueParameterName = "value";
 
     // The keyword production of the C# language definition. Contextual keywords are not included.
     private static readonly FrozenSet<string> KeywordSet = new[]
