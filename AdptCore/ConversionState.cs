@@ -330,7 +330,7 @@ internal sealed class ConversionState
         foreach ((string NamespaceName, MemberDictionary MethodTable) in UndocumentedMethodTable)
             foreach ((string TypeName, List<FullMemberName> MethodList) in MethodTable)
                 foreach (FullMemberName Method in MethodList)
-                    RemoveMember(NamespaceName, $"{NamespaceName}.{TypeName}", p => p with { Methods = p.Methods.RemoveAt(IndexOf(p.Methods, q => q.Signature == Method.Signature)) });
+                    RemoveMethod(NamespaceName, $"{NamespaceName}.{TypeName}", Method.Signature);
     }
 
     /// <summary>
@@ -341,7 +341,7 @@ internal sealed class ConversionState
         foreach ((string NamespaceName, MemberDictionary PropertyTable) in UndocumentedPropertyTable)
             foreach ((string TypeName, List<FullMemberName> PropertyList) in PropertyTable)
                 foreach (FullMemberName Property in PropertyList)
-                    RemoveMember(NamespaceName, $"{NamespaceName}.{TypeName}", p => p with { Properties = p.Properties.RemoveAt(IndexOf(p.Properties, q => q.Signature == Property.Signature)) });
+                    RemoveProperty(NamespaceName, $"{NamespaceName}.{TypeName}", Property.Signature);
     }
 
     private void AddUndocumentedNamespace(NamespaceContract namespaceContract)
@@ -397,24 +397,43 @@ internal sealed class ConversionState
         };
     }
 
-    // The namespace or the type may have been removed with the undocumented types, but a remaining type still has the member.
-    private void RemoveMember(string namespaceName, string typeFullName, Func<TypeContract, TypeContract> removeFromType)
+    // Each kind of member is removed by its own method rather than by a callback that updates the type, so that the code contains no lambda that creates an
+    // object, which the translation to Dafny doesn't support.
+    private void RemoveMethod(string namespaceName, string typeFullName, string signature)
     {
-        int NamespaceIndex = IndexOf(Contract.Namespaces, p => p.Namespace == namespaceName);
-
-        if (NamespaceIndex < 0)
+        if (!TryFindType(namespaceName, typeFullName, out int NamespaceIndex, out int TypeIndex))
             return;
 
-        NamespaceContract Namespace = Contract.Namespaces[NamespaceIndex];
-        int TypeIndex = IndexOf(Namespace.Types, p => p.Signature == typeFullName);
+        TypeContract Type = Contract.Namespaces[NamespaceIndex].Types[TypeIndex];
 
-        if (TypeIndex < 0)
+        ReplaceType(NamespaceIndex, TypeIndex, Type with { Methods = Type.Methods.RemoveAt(IndexOf(Type.Methods, p => p.Signature == signature)) });
+    }
+
+    private void RemoveProperty(string namespaceName, string typeFullName, string signature)
+    {
+        if (!TryFindType(namespaceName, typeFullName, out int NamespaceIndex, out int TypeIndex))
             return;
 
-        TypeContract UpdatedType = removeFromType(Namespace.Types[TypeIndex]);
-        NamespaceContract UpdatedNamespace = Namespace with { Types = Namespace.Types.SetItem(TypeIndex, UpdatedType) };
+        TypeContract Type = Contract.Namespaces[NamespaceIndex].Types[TypeIndex];
 
-        Contract = Contract with { Namespaces = Contract.Namespaces.SetItem(NamespaceIndex, UpdatedNamespace) };
+        ReplaceType(NamespaceIndex, TypeIndex, Type with { Properties = Type.Properties.RemoveAt(IndexOf(Type.Properties, p => p.Signature == signature)) });
+    }
+
+    // The namespace or the type may have been removed with the undocumented types, but a remaining type still has the member.
+    private bool TryFindType(string namespaceName, string typeFullName, out int namespaceIndex, out int typeIndex)
+    {
+        namespaceIndex = IndexOf(Contract.Namespaces, p => p.Namespace == namespaceName);
+        typeIndex = namespaceIndex < 0 ? -1 : IndexOf(Contract.Namespaces[namespaceIndex].Types, p => p.Signature == typeFullName);
+
+        return typeIndex >= 0;
+    }
+
+    private void ReplaceType(int namespaceIndex, int typeIndex, TypeContract updatedType)
+    {
+        NamespaceContract Namespace = Contract.Namespaces[namespaceIndex];
+        NamespaceContract UpdatedNamespace = Namespace with { Types = Namespace.Types.SetItem(typeIndex, updatedType) };
+
+        Contract = Contract with { Namespaces = Contract.Namespaces.SetItem(namespaceIndex, UpdatedNamespace) };
     }
 
     private static ImmutableArray<T> ReplaceOrAdd<T>(ImmutableArray<T> items, Func<T, bool> isMatch, T item)

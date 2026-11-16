@@ -94,6 +94,20 @@ internal sealed class InheritDocLocalElementTests
     }
 
     [Test]
+    public async Task TestInheritDocParamrefValue()
+    {
+        const string Description = """<paramref name="value" /> is null.""";
+
+        string Method = MethodMember(SampleMembers.MethodFullName, EmptyInheritDocTag, ExceptionTag(ArgumentNullCref, Description));
+        MemberContract Local = ContractBuilder.Contract(ContractBuilder.Precondition("value is not null", nameof(ArgumentNullException), Description));
+        MethodContract Expected = new(SampleMembers.MethodSignature, FullMemberName.Empty, Local);
+
+        MethodContract Bar = await ConvertBarAsync(ContractBuilder.Assembly(), Method).ConfigureAwait(false);
+
+        Assert.That(Bar, Is.EqualTo(Expected));
+    }
+
+    [Test]
     public async Task TestInheritDocParamrefNotIdentifier()
     {
         const string Description = """<paramref name="1text" /> is null.""";
