@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Linq;
 using CSharpV.Models;
+using CSharpV.StrykerTools;
 using Microsoft.Extensions.Logging;
 
 /// <content>
@@ -293,8 +294,7 @@ public sealed partial class Converter
     {
         int NameLength = signature.IndexOf('(', StringComparison.Ordinal);
 
-        // Stryker disable once Equality : a signature that starts with '(' is rejected whether or not it is normalized.
-        if (NameLength < 0)
+        if (!NameLength.IsFound)
             NameLength = signature.Length;
 
         string Name = signature[..NameLength];

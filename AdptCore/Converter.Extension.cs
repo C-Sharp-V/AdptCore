@@ -4,9 +4,9 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
-using System.Linq;
 using System.Xml.Linq;
 using CSharpV.Models;
+using CSharpV.StrykerTools;
 using Microsoft.Extensions.Logging;
 
 /// <content>
@@ -87,8 +87,7 @@ public sealed partial class Converter
         if (state.PendingMethodTable.Count == 0)
             return true;
 
-        // Stryker disable once Linq : the table is not empty, so FirstOrDefault returns the same entry as First.
-        (string ExtensionMemberName, List<PendingMethod> PendingList) = state.PendingMethodTable.First();
+        (string ExtensionMemberName, List<PendingMethod> PendingList) = state.PendingMethodTable.FirstItem();
         MemberLocation Location = PendingList[0].Location;
 
         return ReportError($"No extension member '{ExtensionMemberName}' for implementation method '{Location.TypeFullName}.{Location.Signature}'.");
@@ -142,8 +141,7 @@ public sealed partial class Converter
             }
         }
 
-        // Stryker disable once String : the caller doesn't read the grouping name when the name is not a marker.
-        groupingName = string.Empty;
+        groupingName = string.None;
         return false;
     }
 
@@ -171,8 +169,7 @@ public sealed partial class Converter
             }
         }
 
-        // Stryker disable once String : the callers don't read the grouping name when the method returns false.
-        groupingName = string.Empty;
+        groupingName = string.None;
         return false;
     }
 
@@ -207,8 +204,7 @@ public sealed partial class Converter
             }
         }
 
-        // Stryker disable once String : the callers don't read the grouping name when the method returns false.
-        groupingName = string.Empty;
+        groupingName = string.None;
         return false;
     }
 

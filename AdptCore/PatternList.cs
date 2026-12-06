@@ -5,6 +5,7 @@ using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using CSharpV.StrykerTools;
 
 /// <summary>
 /// Represents a checked list of patterns, each associated to a condition.
@@ -133,8 +134,7 @@ public sealed class PatternList
         // Stryker disable once Conditional : a text that doesn't start with '|' is not a placeholder, the check only avoids a search at each character.
         int End = text[index] == '|' ? text.IndexOf('|', index + 1) : -1;
 
-        // Stryker disable once Equality,String : End is either -1 or after index, and a text that is not a placeholder is rejected whatever its value.
-        placeholder = End >= 0 ? text[index..(End + 1)] : string.Empty;
+        placeholder = End.IsFound ? text[index..(End + 1)] : string.None;
         return placeholder == PatternNormalizer.ReceiverPlaceholder || PatternNormalizer.IsParameterPlaceholder(placeholder);
     }
 

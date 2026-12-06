@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using CSharpV.StrykerTools;
 
 /// <summary>
 /// Provides the normalization of descriptions and patterns.
@@ -102,8 +103,7 @@ internal static class PatternNormalizer
             int NameStart = Index + elementStart.Length;
             int NameEnd = text.IndexOf('"', NameStart);
 
-            // Stryker disable once Equality : NameEnd is either -1 or after the element start, which is not empty, so it is never zero.
-            if (NameEnd < 0)
+            if (!NameEnd.IsFound)
                 break;
 
             int ElementEnd = SkipWhiteSpace(text, NameEnd);
