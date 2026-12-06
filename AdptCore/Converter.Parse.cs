@@ -638,28 +638,33 @@ public sealed partial class Converter
             return true;
         }
 
-        string Cref = CrefAttribute.Value;
+        return TryParseInheritDocCref(methodFullName, CrefAttribute.Value, hasLocalElement, typeFullName, isExtensionCrefAllowed, out inherited);
+    }
 
-        if (IsExtensionCref(Cref, PropertyPrefix, typeFullName) || IsExtensionCref(Cref, MethodPrefix, typeFullName))
+    private bool TryParseInheritDocCref(string methodFullName, string cref, bool hasLocalElement, string typeFullName, bool isExtensionCrefAllowed, out DocumentedMethod inherited)
+    {
+        inherited = DocumentedMethod.Empty;
+
+        if (IsExtensionCref(cref, PropertyPrefix, typeFullName) || IsExtensionCref(cref, MethodPrefix, typeFullName))
         {
             if (!isExtensionCrefAllowed)
-                return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{methodFullName}'.");
+                return ReportError($"Invalid <inheritdoc> cref '{cref}' in '{methodFullName}'.");
 
             // The compiler writes the documentation of an implementation method or of an extension property accessor itself, with no local element.
-            return TryParseExtensionInheritDoc(methodFullName, Cref, typeFullName, out inherited) &&
-                   (!hasLocalElement || ReportMixedInheritDoc(Cref, methodFullName));
+            return TryParseExtensionInheritDoc(methodFullName, cref, typeFullName, out inherited) &&
+                   (!hasLocalElement || ReportMixedInheritDoc(cref, methodFullName));
         }
 
         // A method contract cannot inherit the contract of a member that is not a method, such as a property, whose contract is made of one contract per accessor.
         // The method is skipped, so a local contract would be lost.
-        if (IsOtherMemberCref(Cref, MethodPrefix))
+        if (IsOtherMemberCref(cref, MethodPrefix))
         {
             inherited = new DocumentedMethod { IsInheritedFromNonMethod = true };
-            return !hasLocalElement || ReportMixedInheritDoc(Cref, methodFullName);
+            return !hasLocalElement || ReportMixedInheritDoc(cref, methodFullName);
         }
 
-        if (!TryParseInheritedMember(Cref, MethodPrefix, out FullMemberName InheritedMethod))
-            return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{methodFullName}'.");
+        if (!TryParseInheritedMember(cref, MethodPrefix, out FullMemberName InheritedMethod))
+            return ReportError($"Invalid <inheritdoc> cref '{cref}' in '{methodFullName}'.");
 
         inherited = new DocumentedMethod { InheritDoc = InheritedMethod };
         return true;
@@ -682,22 +687,27 @@ public sealed partial class Converter
             return true;
         }
 
-        string Cref = CrefAttribute.Value;
+        return TryParsePropertyInheritDocCref(propertyFullName, CrefAttribute.Value, hasLocalElement, typeFullName, out inherited);
+    }
+
+    private bool TryParsePropertyInheritDocCref(string propertyFullName, string cref, bool hasLocalElement, string typeFullName, out DocumentedProperty inherited)
+    {
+        inherited = DocumentedProperty.Empty;
 
         // Inheriting the documentation of an extension member is only supported in a method of the same static class.
-        if (IsExtensionCref(Cref, PropertyPrefix, typeFullName) || IsExtensionCref(Cref, MethodPrefix, typeFullName))
-            return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{propertyFullName}'.");
+        if (IsExtensionCref(cref, PropertyPrefix, typeFullName) || IsExtensionCref(cref, MethodPrefix, typeFullName))
+            return ReportError($"Invalid <inheritdoc> cref '{cref}' in '{propertyFullName}'.");
 
         // A property contract cannot inherit the contract of a member that is not a property, such as a method, which has a single contract.
         // The property is skipped, so a local contract would be lost.
-        if (IsOtherMemberCref(Cref, PropertyPrefix))
+        if (IsOtherMemberCref(cref, PropertyPrefix))
         {
             inherited = new DocumentedProperty { IsInheritedFromNonProperty = true };
-            return !hasLocalElement || ReportMixedInheritDoc(Cref, propertyFullName);
+            return !hasLocalElement || ReportMixedInheritDoc(cref, propertyFullName);
         }
 
-        if (!TryParseInheritedMember(Cref, PropertyPrefix, out FullMemberName InheritedProperty))
-            return ReportError($"Invalid <inheritdoc> cref '{Cref}' in '{propertyFullName}'.");
+        if (!TryParseInheritedMember(cref, PropertyPrefix, out FullMemberName InheritedProperty))
+            return ReportError($"Invalid <inheritdoc> cref '{cref}' in '{propertyFullName}'.");
 
         inherited = new DocumentedProperty { InheritDoc = InheritedProperty };
         return true;

@@ -6,6 +6,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Linq;
 using CSharpV.Models;
+using CSharpV.StrykerTools;
 
 /// <summary>
 /// Holds the code contract being updated and the state of the documentation parsing.
@@ -156,11 +157,13 @@ internal sealed class ConversionState
             {
                 string TypeFullName = $"{NamespaceName}.{TypeName}";
 
+                // Stryker disable once Equality : two types of the same length that both begin the member name have the same full name, and the table lists each type once.
                 if (IsTypeOf(TypeFullName, memberFullName) && TypeFullName.Length > location.TypeFullName.Length)
                     location = new() { Namespace = NamespaceName, TypeName = TypeName, TypeFullName = TypeFullName };
             }
 
-        if (location.TypeFullName.Length == 0)
+        // Stryker disable once Boolean : with the empty location, the caller removes nothing from the undocumented member tables.
+        if (location.TypeFullName.IsEmpty)
             return false;
 
         _ = UndocumentedTypeTable[location.Namespace].Remove(location.TypeName);

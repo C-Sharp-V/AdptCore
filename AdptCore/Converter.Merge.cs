@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using CSharpV.Models;
+using CSharpV.StrykerTools;
 using Microsoft.Extensions.Logging;
 
 /// <content>
@@ -104,7 +105,7 @@ public sealed partial class Converter
     // Each exception is converted once, even if its element covers both accessors, so that patterns are counted once.
     private List<CoveredItem<Precondition>> ConvertPropertyExceptions(DocumentedContent content, bool isInherited)
     {
-        Func<string, bool> IsParameter = GetParameterPredicate(content.Parameters, receiver: string.Empty, isInherited, isProperty: true);
+        Func<string, bool> IsParameter = GetParameterPredicate(content.Parameters, receiver: string.None, isInherited, isProperty: true);
         List<CoveredItem<Precondition>> ConvertedList = [];
 
         foreach (CoveredItem<DocumentedException> Exception in content.Exceptions)

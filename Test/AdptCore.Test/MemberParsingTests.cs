@@ -25,6 +25,7 @@ internal sealed class MemberParsingTests
     }
 
     [TestCase("""<member name="F:Ns.Foo.Field"/>""")]
+    [TestCase("""<member name="F:X"/>""")]
     [TestCase("""<member name="E:Ns.Foo.Changed"/>""")]
     [TestCase("""<member name="N:Ns"/>""")]
     [TestCase("""<member name="!:Anything at all"/>""")]

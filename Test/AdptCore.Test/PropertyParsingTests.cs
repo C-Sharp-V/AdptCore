@@ -2,6 +2,7 @@ namespace CSharpV.Adpt.Core.Test;
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using CSharpV.Models;
 using NUnit.Framework;
@@ -105,6 +106,37 @@ internal sealed class PropertyParsingTests
         AssemblyContract Output = await ConvertAsync(ContractBuilder.Assembly(), Property).ConfigureAwait(false);
 
         Assert.That(Output.Namespaces, Is.Empty);
+    }
+
+    [Test]
+    public async Task TestPropertyWithoutContractElementInTypeWithProperty()
+    {
+        PropertyContract Existing = ContractBuilder.Property(ItemSignature, NoThrowContract, NoThrowContract);
+
+        AssemblyContract Output = await ConvertAsync(FooContract(Existing), PropertyMember(CountFullName), PropertyMember(ItemFullName, Param(KeyName), NoThrowTag)).ConfigureAwait(false);
+
+        Assert.That(Output.Namespaces, Is.EqualTo(FooContract(Existing).Namespaces));
+    }
+
+    [Test]
+    public async Task TestReceiverPatternWithoutReceiver()
+    {
+        const string ReceiverPattern = "|R| is wrong.";
+        const string ControlPattern = "The count is wrong.";
+        const string ControlCondition = "true";
+
+        PatternList Patterns = SamplePatterns.Create(new PatternFile { Patterns = [SamplePatterns.Entry(ReceiverPattern, "false"), SamplePatterns.Entry(ControlPattern, ControlCondition)] });
+        ConverterOptions Options = new() { Patterns = Patterns };
+        string Property = PropertyMember(CountFullName, ExceptionTag(ArgumentCref, ReceiverPattern), ExceptionTag(ArgumentCref, ControlPattern));
+
+        using TestConversion Conversion = TestConversion.Create(Options, ContractBuilder.Assembly(), SampleMembers.FooType, Property);
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
+        PropertyContract Output = Conversion.ReadOutput().Namespaces[0].Types[0].Properties[0];
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Output.GetterContract?.Preconditions.Select(p => p.Condition), Is.EqualTo([ControlCondition]));
+        Assert.That(Output.SetterContract?.Preconditions.Select(p => p.Condition), Is.EqualTo([ControlCondition]));
     }
 
     [Test]
@@ -222,6 +254,20 @@ internal sealed class PropertyParsingTests
         List<string> Members = [SampleMembers.FooType, PropertyMember(CountFullName, ValuePreconditionTag), PropertyMember(ItemFullName, Param(KeyName), NoThrowTag)];
 
         using TestConversion Conversion = TestConversion.Create(Options, FooContract(Unchanged), Members);
+        bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsSuccess, Is.True);
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo([$"Ns.Foo.{CountSignature}."]));
+    }
+
+    [Test]
+    public async Task TestAlteredExistingPropertyDisplayed()
+    {
+        PropertyContract Existing = ContractBuilder.Property(CountSignature, NoThrowContract, setterContract: null);
+        ConverterOptions Options = new() { DisplayAlteredContracts = true };
+
+        using TestConversion Conversion = TestConversion.Create(Options, FooContract(Existing), SampleMembers.FooType, PropertyMember(CountFullName, ValuePreconditionTag));
         bool IsSuccess = await Conversion.ConvertAsync().ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
