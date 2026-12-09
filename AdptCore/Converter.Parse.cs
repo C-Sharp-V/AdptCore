@@ -468,10 +468,7 @@ public sealed partial class Converter
         for (int i = 0; i < exceptionElementList.Length; i++)
         {
             if (!TryParseException(methodFullName, exceptionElementList[i], out DocumentedException Documented, out bool IsSupported))
-            {
-                Debug.Assert(!IsSupported, "In case of error, the exception is not supported.");
                 return false;
-            }
 
             if (IsSupported)
                 exceptionList.Add(new CoveredItem<DocumentedException>(Documented, accessorsList[i]));
