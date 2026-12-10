@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using CSharpV.Models;
+using CSharpV.StrykerTools;
 
 /// <content>
 /// Contains the conversion of exceptions to preconditions.
@@ -53,7 +54,7 @@ public sealed partial class Converter
         for (int i = 0; i < referencedParameterList.Count; i++)
             Result = Result.Replace(PatternNormalizer.Placeholder(i), ToExpressionName(referencedParameterList[i]), StringComparison.Ordinal);
 
-        if (receiver.Length > 0)
+        if (!receiver.IsEmpty)
             Result = Result.Replace(PatternNormalizer.ReceiverPlaceholder, ToExpressionName(receiver), StringComparison.Ordinal);
 
         return Result;

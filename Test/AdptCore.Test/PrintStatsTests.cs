@@ -96,6 +96,33 @@ internal sealed class PrintStatsTests
     }
 
     [Test]
+    public async Task TestUnresolvedExceptionNotCounted()
+    {
+        string[] Expected =
+        [
+            "Number of methods: 1.",
+            "Number of properties: 0.",
+            "Number of patterns converted: 1.",
+            "Number of patterns not converted: 0.",
+            "Number of methods for which at least one pattern was converted: 1.",
+            "Number of methods for which all patterns were converted: 1.",
+        ];
+
+        using TestConversion Conversion = TestConversion.Create(ContractBuilder.Assembly(),
+                                                                SampleMembers.FooType,
+                                                                MethodMember(SampleMembers.MethodFullName,
+                                                                             Param(SampleMembers.ParamName),
+                                                                             ExceptionTag("!:IOException", SampleMembers.UnknownDescription),
+                                                                             ExceptionTag(ArgumentNullCref, SampleMembers.NullDescription)));
+        Assert.That(await Conversion.ConvertAsync().ConfigureAwait(false), Is.True);
+        Conversion.Recorder.Clear();
+
+        await Conversion.Converter.PrintStatsAsync().ConfigureAwait(false);
+
+        Assert.That(Conversion.Recorder.InformationList, Is.EqualTo(Expected));
+    }
+
+    [Test]
     public async Task TestEmptyDocumentation()
     {
         string[] Expected =
