@@ -176,10 +176,10 @@ public sealed partial class Converter
     }
 
     private static ThrowBehavior MergeThrowBehavior(ThrowBehavior existing, MemberDocumentation documentation)
-        => documentation.IsDeclaredNotToThrow ? ThrowBehavior.NoThrow
-            : documentation.IsDeclaredToThrow ? ThrowBehavior.MayThrow
-            : existing == ThrowBehavior.NoThrow ? ThrowBehavior.NoThrow
-            : ThrowBehavior.Unspecified;
+        => documentation.IsDeclaredNotToThrow ? ThrowBehavior.NoThrow :
+           documentation.IsDeclaredToThrow ? ThrowBehavior.MayThrow :
+           existing == ThrowBehavior.NoThrow ? ThrowBehavior.NoThrow :
+           ThrowBehavior.Unspecified;
 
     private ImmutableArray<Precondition> GenerateMethodPreconditions(DocumentedMethod documented)
     {
@@ -243,10 +243,12 @@ public sealed partial class Converter
 
     // OrderBy is a stable sort: items with equal keys keep their existing order.
     private static ImmutableArray<Precondition> Sort(List<Precondition> preconditionList)
-        => [.. preconditionList.OrderBy(ExceptionRank)
+        => [
+            .. preconditionList.OrderBy(ExceptionRank)
                                .ThenBy(p => p.Exception.Namespace, StringComparer.Ordinal)
                                .ThenBy(p => p.Exception.TypeName, StringComparer.Ordinal)
-                               .ThenBy(p => p.Description.Length == 0)];
+                               .ThenBy(p => p.Description.Length == 0),
+        ];
 
     private static int ExceptionRank(Precondition precondition)
         => precondition.Exception.Namespace != SystemNamespace
