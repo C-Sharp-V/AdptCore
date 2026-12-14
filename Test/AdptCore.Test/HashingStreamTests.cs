@@ -108,30 +108,18 @@ internal sealed class HashingStreamTests
         Assert.That(Inner.CanRead, Is.True);
     }
 
+#pragma warning disable IDISP016, IDISP017 // Don't use disposed instance, Prefer using: the test checks that a disposed stream can no longer be used.
     [Test]
-    public async Task TestDisposeCallingBase()
+    public async Task TestUseAfterDispose()
     {
         using MemoryStream Inner = new([1, 2, 3]);
-        OverridingHashingStream Stream = new(Inner) { IsCallingBase = true };
+        HashingStream Stream = new(Inner, CancellationToken.None);
 
         await Stream.DisposeAsync().ConfigureAwait(false);
 
         await Assert.ThatAsync(Stream.ReadToEndAndGetHashAsync, Throws.TypeOf<ObjectDisposedException>()).ConfigureAwait(false);
     }
-
-    [Test]
-    public async Task TestDisposeNotCallingBase()
-    {
-        byte[] Content = [1, 2, 3];
-        string Expected = Base64Url.EncodeToString(SHA256.HashData(Content));
-
-        using MemoryStream Inner = new(Content);
-        OverridingHashingStream Stream = new(Inner);
-
-        await Stream.DisposeAsync().ConfigureAwait(false);
-
-        Assert.That(await Stream.ReadToEndAndGetHashAsync().ConfigureAwait(false), Is.EqualTo(Expected));
-    }
+#pragma warning restore IDISP016, IDISP017
 
     // The overloads that take an array are the ones under test.
     private static int ReadSynchronously(Stream stream, byte[] buffer)
