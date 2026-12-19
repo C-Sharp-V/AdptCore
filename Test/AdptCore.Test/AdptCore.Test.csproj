@@ -58,4 +58,9 @@
         <ProjectReference Include="..\..\AdptCore\AdptCore.csproj" />
     </ItemGroup>
 
+    <!-- The pattern library comes from the AdptCore package reference, and its namespace is imported so that the tests are unchanged. -->
+    <ItemGroup>
+        <Using Include="CSharpV.Adpt.Pattern" />
+    </ItemGroup>
+
 </Project>
