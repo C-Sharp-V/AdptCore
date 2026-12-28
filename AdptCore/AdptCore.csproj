@@ -90,7 +90,7 @@
         <PackageReference Include="C-Sharp-V.DataModel" Version="7.0.1" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
         <PackageReference Include="C-Sharp-V.DataModelExtensions-Debug" Version="5.0.4" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
         <PackageReference Include="C-Sharp-V.DataModelExtensions" Version="5.0.4" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.StrykerTools" Version="1.5.1" PrivateAssets="All" />
+        <PackageReference Include="C-Sharp-V.StrykerTools" Version="1.6.0" PrivateAssets="All" />
     </ItemGroup>
 
     <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SolutionDir)'!='*Undefined*'">
