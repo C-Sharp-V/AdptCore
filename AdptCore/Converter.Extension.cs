@@ -32,7 +32,7 @@ public sealed partial class Converter
     // The static class is not documented, so its skeleton members and implementation methods are skipped as well.
     private bool SkipUndocumentedMarker(ConversionState state, string markerFullName)
     {
-        state.SetCurrentMarker(groupingName: string.None, receiverName: string.None);
+        state.SetCurrentMarker(groupingName: Always.EmptyString, receiverName: Always.EmptyString);
 
         return QueueMessage(LogLevel.Warning, $"Undocumented declaring type in '{markerFullName}', the marker type is skipped.");
     }
@@ -141,7 +141,7 @@ public sealed partial class Converter
             }
         }
 
-        groupingName = string.None;
+        groupingName = Always.EmptyString;
         return false;
     }
 
@@ -169,7 +169,7 @@ public sealed partial class Converter
             }
         }
 
-        groupingName = string.None;
+        groupingName = Always.EmptyString;
         return false;
     }
 
@@ -204,7 +204,7 @@ public sealed partial class Converter
             }
         }
 
-        groupingName = string.None;
+        groupingName = Always.EmptyString;
         return false;
     }
 

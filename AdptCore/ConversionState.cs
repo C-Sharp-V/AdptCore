@@ -150,21 +150,13 @@ internal sealed class ConversionState
     /// <returns><see langword="true"/> if a type is found; otherwise, <see langword="false"/>.</returns>
     public bool TryKeepUndocumentedType(string memberFullName, out MemberLocation location)
     {
-        location = MemberLocation.Empty;
+        location = UndocumentedTypeTable.SelectMany(pair => pair.Value.Select(typeName => new MemberLocation() { Namespace = pair.Key, TypeName = typeName, TypeFullName = $"{pair.Key}.{typeName}" }))
+                                        .Where(candidate => IsTypeOf(candidate.TypeFullName, memberFullName))
+                                        .MaxBy(candidate => candidate.TypeFullName.Length) ?? MemberLocation.Empty;
 
-        foreach ((string NamespaceName, List<string> TypeNameList) in UndocumentedTypeTable)
-            foreach (string TypeName in TypeNameList)
-            {
-                string TypeFullName = $"{NamespaceName}.{TypeName}";
-
-                // Stryker disable once Equality : two types of the same length that both begin the member name have the same full name, and the table lists each type once.
-                if (IsTypeOf(TypeFullName, memberFullName) && TypeFullName.Length > location.TypeFullName.Length)
-                    location = new() { Namespace = NamespaceName, TypeName = TypeName, TypeFullName = TypeFullName };
-            }
-
-        // Stryker disable once Boolean : with the empty location, the caller removes nothing from the undocumented member tables.
+        // With the empty location, the caller would remove nothing from the undocumented member tables.
         if (location.TypeFullName.IsEmpty)
-            return false;
+            return Always.False;
 
         _ = UndocumentedTypeTable[location.Namespace].Remove(location.TypeName);
         location = location with { Signature = memberFullName[(location.TypeFullName.Length + 1)..] };
